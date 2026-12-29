@@ -1,0 +1,23 @@
+{
+  "name": "chispazo-stellar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cuentas por cobrar en MXN sobre Stellar Testnet / Soroban",
+  "type": "module",
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "dev": "tsx watch server/index.ts",
+    "start": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx tests/stellar-flow.test.ts",
+    "test:contract": "cargo test -p chispazo_stellar"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^13.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  }
+}

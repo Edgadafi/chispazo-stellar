@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Chispazo">
+  <circle cx="32" cy="32" r="28" fill="#FFC21A"/>
+  <path d="M36 10 18 34h10l-4 18 18-26H32z" fill="#0F5C46"/>
+  <rect x="29.5" y="8" width="5" height="48" rx="2.5" fill="#0F5C46" stroke="#FFC21A" stroke-width="1.5"/>
+</svg>
