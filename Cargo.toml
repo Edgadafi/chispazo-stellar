@@ -3,6 +3,11 @@ members = ["contracts/chispazo_stellar"]
 resolver = "2"
 
 [profile.release]
+opt-level = "z"
 overflow-checks = true
-lto = "fat"
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
 codegen-units = 1
+lto = true

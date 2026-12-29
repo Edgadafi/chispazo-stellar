@@ -1,46 +1,56 @@
 # Chispazo × Stellar — MVP Orbit
 
-Cuentas por cobrar en MXN sobre Stellar Testnet. El pagador y el local no ven wallet ni gas. Un simulador local registra el pago bancario y un relayer de servidor es el único que podría firmar en Soroban.
+Cuentas por cobrar en MXN sobre Stellar Testnet. El pagador y el local no ven wallet ni gas. Un simulador local registra el pago bancario y el relayer del servidor es el único que firma en el contrato.
 
 ## Flujo
 
 1. Se emite una cuenta por cobrar en centavos de MXN.
 2. El simulador bancario liquida con un `payment_ref`. Repetir la misma referencia no vuelve a partir el monto.
-3. El contrato separa 16% como reserva fiscal estimada y el resto como tesorería operativa. Es una estimación de demo, no un cálculo fiscal.
+3. El contrato separa la reserva fiscal estimada con `total * 16 / 116` y el resto como tesorería operativa. Es una estimación de demo sobre el total con IVA incluido, no un cálculo fiscal.
 4. La tesorería se asigna con el adaptador Etherfuse.
-5. Cada paso guarda un hash de auditoría y la hora.
+5. Cada paso guarda un hash de auditoría. Si hay contrato y relayer, también guarda el hash de la transacción y el enlace a Stellar Expert.
 
 ## Contrato
 
 `contracts/chispazo_stellar` expone:
 
+- `__constructor`
 - `issue_receivable`
 - `settle_and_split`
 - `allocate_to_etherfuse`
+- `attach_receipt`
+- `record_agent_spend`
 - `get_receivable`
+- `get_agent_spend`
 
-Eventos: emisión, liquidación y asignación. El almacenamiento persistente extiende su TTL en cada escritura. Los montos usan `i128` con suma, resta, multiplicación y división comprobadas. Soroban también ofrece `I256` y `U256` para valores que no caben en 128 bits; este contrato no los usa porque el monto máximo es 50,000.00 MXN. La hora sale de `env.ledger().timestamp()`, la marca temporal del ledger.
+El constructor corre una sola vez al desplegar. Los eventos usan `#[contractevent]`. En almacenamiento persistente solo entran hashes con sal, montos y estados. Nombres y teléfonos no van a la cadena. El TTL se extiende en cada escritura. Los montos usan `i128` con aritmética comprobada. La hora sale de `env.ledger().timestamp()`.
+
+## Relayer y estado local
+
+`server/relayer.ts` firma con el secreto del servidor, envía por RPC y espera la confirmación. Las escrituras se serializan. Cada operación confirmada guarda su hash y `https://stellar.expert/explorer/testnet/tx/...`.
+
+El estado de la demo vive en SQLite local. La sal de los hashes también queda en SQLite y no se publica.
 
 ## Respaldos honestos
 
 - Si `STELLAR_QUOTE_URL` no responde, la cotización queda marcada `simulated_fallback`. La referencia 1 no es un precio de mercado.
 - Si `ETHERFUSE_MODE` no es `live`, o faltan URL y credencial, el adaptador usa `testnet_sim` y no llama a Etherfuse.
-- Si no hay `STELLAR_CONTRACT_ID`, no se inventa un enlace a Stellar Expert. La demo lo dice.
-- Aunque existan contrato y secreto de relayer, este MVP todavía no envía la transacción firmada. El estado queda `local_only`.
+- Si no hay `STELLAR_CONTRACT_ID` o secreto de relayer, el registro queda `local_only` y no se inventa un hash de transacción.
+- La reserva fiscal siempre se marca como estimación.
 
 ## Comandos
 
 ```bash
 cargo test -p chispazo_stellar
 npm test
+npm run setup:testnet
 ```
 
-La pantalla de demo se sirve en `/` con `npm start`. El simulador y los adaptadores viven en `server/` y guardan el estado en memoria, así que se pierde al reiniciar.
+La pantalla de demo se sirve en `/` con `npm start`.
 
-## Pendiente para Testnet
+## Pendiente después de esta base
 
-- Desplegar el contrato en Stellar Testnet y guardar el contract id.
-- Fondear la cuenta del relayer con Friendbot y firmar `issue`, `settle` y `allocate`.
-- Publicar el hash de la transacción y el enlace `https://stellar.expert/explorer/testnet/tx/...`.
+- Bot de cobro, asistente del comercio y agente ChIspA.
+- Recibos verificables en `/verificar/:id`.
 - Conectar un feed de cotización real si existe para testnet.
 - Pasar Etherfuse a `live` solo con URL y credencial reales.

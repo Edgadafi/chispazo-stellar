@@ -14,6 +14,12 @@ function show(row) {
       pago: row.payment_ref,
       tesoreria_centavos: row.treasury_cents,
       reserva_fiscal_centavos: row.tax_cents,
+      reserva_es_estimacion: row.tax_is_estimate,
+      nota_fiscal: row.tax_note,
+      merchant_hash: row.merchant_hash,
+      payment_hash: row.payment_hash,
+      receipt_hash: row.receipt_hash,
+      operaciones: row.operations,
       cotizacion: row.quote,
       etherfuse: row.etherfuse_mode,
       nota_etherfuse: row.etherfuse_note,
@@ -29,7 +35,9 @@ function show(row) {
     expertEl.innerHTML = "";
     const link = document.createElement("a");
     link.href = row.stellar_expert_url;
-    link.textContent = "Ver contrato en Stellar Expert Testnet";
+    link.textContent = row.operations?.length
+      ? "Ver última operación en Stellar Expert Testnet"
+      : "Ver contrato en Stellar Expert Testnet";
     link.rel = "noopener noreferrer";
     expertEl.append(link);
   } else {

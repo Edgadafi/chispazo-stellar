@@ -7,10 +7,13 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openDb } from "./db.js";
 import {
   allocateReceivable,
+  attachReceipt,
   getReceivable,
   issueReceivable,
+  recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
 
@@ -87,6 +90,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (path === "/api/stellar/allocate") {
       return json(res, 200, await allocateReceivable(String(b.receivable_id || "")));
     }
+    if (path === "/api/stellar/receipt") {
+      return json(res, 200, await attachReceipt({
+        receivableId: String(b.receivable_id || ""),
+        receiptPayload: String(b.receipt_payload || ""),
+      }));
+    }
+    if (path === "/api/stellar/agent-spend") {
+      return json(res, 201, await recordAgentSpend({
+        spendRef: String(b.spend_ref || ""),
+        payeeRef: String(b.payee_ref || ""),
+        amountCents: Number(b.amount_cents),
+      }));
+    }
     return json(res, 404, { error: "not_found" });
   } catch (err) {
     const message = err instanceof Error ? err.message : "stellar_failed";
@@ -95,6 +111,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 }
 
 if (existsSync(".env")) process.loadEnvFile(".env");
+openDb();
 
 const port = Number(process.env.PORT || 4177);
 const host = process.env.HOST || "127.0.0.1";
