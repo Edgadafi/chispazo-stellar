@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChIspA · Agente con wallet</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="wrap">
+    <nav class="topnav" aria-label="Secciones">
+      <a href="/">Comercio</a>
+      <a href="/cliente">Cliente</a>
+      <a href="/chispa" aria-current="page">ChIspA</a>
+    </nav>
+    <p class="muted">Demo en Stellar Testnet. La tesorería conserva los fondos y ChIspA gasta con un allowance que vence.</p>
+    <h1>Agente de reabasto</h1>
+    <p>Después de varias ventas, ChIspA propone pagar insumos a un proveedor de prueba. Un pago grande espera la aprobación del comercio.</p>
+
+    <section class="card">
+      <label for="write-token">Token de escritura</label>
+      <input id="write-token" type="password" autocomplete="off" />
+      <button type="button" id="refresh">Actualizar estado</button>
+      <button type="button" id="allowance" class="btn-secondary">Otorgar allowance a chispa</button>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <p id="status" class="muted">Cargando estado del agente.</p>
+      <pre id="detail" hidden></pre>
+    </section>
+
+    <section class="card">
+      <button type="button" id="propose">Proponer reabasto</button>
+      <button type="button" id="pay">Pagar proveedor</button>
+      <button type="button" id="approve" class="btn-secondary">Aprobar pago grande</button>
+    </section>
+
+    <section class="card">
+      <h2>Reporte contable</h2>
+      <pre id="report" class="muted">Todavía no hay gastos del agente.</pre>
+    </section>
+  </main>
+  <script type="module" src="/chispa.js"></script>
+</body>
+</html>

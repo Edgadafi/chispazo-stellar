@@ -54,9 +54,13 @@ La pantalla de demo se sirve en `/` con `npm start`.
 
 `/cliente` es el simulador tipo WhatsApp. `/webhooks/whatsapp` atiende Cloud API cuando hay token, número, secreto y verify token. El webhook exige `X-Hub-Signature-256` y descarta mensajes repetidos. Sin credenciales la demo usa solo el simulador. Nombres y teléfonos no van a la cadena.
 
+## Agente ChIspA
+
+`server/agent/stellar-cli.ts` corre solo comandos permitidos de `stellar-cli` 30.1, sin shell y siempre con `--network testnet`. Lee saldo, decimales y allowance. La tesorería otorga a `chispa` un allowance con vencimiento mediante `stellar token approve`. ChIspA paga con `stellar token transfer-from`. El servidor aplica un tope por pago, una lista de proveedores y la conversión a la unidad mínima. Un pago grande se arma con `stellar tx new payment --build-only` y espera aprobación. El pago se reserva antes de enviarlo. Si un envío expira, se consulta el hash cuando existe y no se arma un segundo pago. La cotización de un gasto no puede pasar `CHISPAZO_AGENT_MAX_REFERENCE_PER_MXN`. Cada gasto queda ligado a su hash y aparece en el reporte de `/chispa`.
+
 ## Pendiente después de esta base
 
-- Asistente del comercio y agente ChIspA.
+- Asistente del comercio.
 - Recibos verificables en `/verificar/:id`.
 - Conectar un feed de cotización real si existe para testnet.
 - Pasar Etherfuse a `live` solo con URL y credencial reales.

@@ -14,6 +14,15 @@ export type MxnQuote = {
   note: string;
 };
 
+const QUOTE_RE = /^\d+(\.\d+)?$/;
+
+export function parseQuoteReference(value: string): string {
+  const trimmed = value.trim();
+  if (!QUOTE_RE.test(trimmed)) throw new Error("quote_invalid");
+  if (!(Number(trimmed) > 0) || !Number.isFinite(Number(trimmed))) throw new Error("quote_invalid");
+  return trimmed;
+}
+
 export async function quoteMxn(): Promise<MxnQuote> {
   const feed = process.env.STELLAR_QUOTE_URL?.trim() || "";
   if (feed) {
@@ -22,7 +31,7 @@ export async function quoteMxn(): Promise<MxnQuote> {
       if (res.ok) {
         const body = (await res.json()) as { reference_per_mxn?: unknown };
         const value = String(body.reference_per_mxn ?? "").trim();
-        if (value && Number.isFinite(Number(value)) && Number(value) > 0) {
+        if (value && QUOTE_RE.test(value) && Number.isFinite(Number(value)) && Number(value) > 0) {
           return {
             source: "oracle",
             reference_per_mxn: value,

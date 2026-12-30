@@ -15,6 +15,7 @@ El pagador no instala wallet ni paga gas. La demo no mueve pesos reales. En cade
 - Adaptador Etherfuse `live` o `testnet_sim`
 - Servidor local en `server/` y pantalla de demo en `public/`
 - Bot de cobro en `/cliente`, página `/pagar/:id` y adaptador de WhatsApp Cloud API
+- Agente ChIspA en `/chispa`: allowance de la tesorería, pago al proveedor de prueba y reporte de gastos
 
 ## Comandos
 
@@ -23,10 +24,11 @@ cargo test -p chispazo_stellar
 npm install
 npm test
 npm run setup:testnet
+npm run setup:agent
 npm start
 ```
 
-`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. El cliente pide en `/cliente`. El QR abre `/pagar/:id`. Las escrituras de `/api/stellar/*` y la lectura `GET /api/stellar/receivables/:id` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback el servidor imprime el token y la página lo pide en el formulario. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token, certificado TLS y clave. Sin credenciales de WhatsApp el bot corre en modo demo.
+`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. `npm run setup:agent` crea y fondea `treasury`, `chispa` y `supplier-test`. Luego abre `http://127.0.0.1:4177`. El cliente pide en `/cliente`. El QR abre `/pagar/:id`. ChIspA propone el reabasto en `/chispa`. Las escrituras de `/api/stellar/*` y la lectura `GET /api/stellar/receivables/:id` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback el servidor imprime el token y la página lo pide en el formulario. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token, certificado TLS y clave. Sin credenciales de WhatsApp el bot corre en modo demo.
 
 Detalle de arquitectura, límites y pendientes: [`docs/orbit-stellar-mvp.md`](docs/orbit-stellar-mvp.md).
 
