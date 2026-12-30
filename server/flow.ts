@@ -8,12 +8,14 @@ import { Networks } from "@stellar/stellar-sdk";
 import {
   getAgentSpend,
   getReceivableRow,
+  getReceiptPayload,
   hashSalt,
   insertAgentSpend,
   insertReceivable,
   operationsFor,
   paymentOwner,
   rememberPayment,
+  saveReceiptPayload,
   updateAgentSpendTx,
   updateReceivable,
   type StoredReceivable,
@@ -280,6 +282,9 @@ export async function attachReceipt(input: {
     row.chain_status = pending.chain_status;
     row.chain_note = pending.chain_note;
     updateReceivable(row);
+    saveReceiptPayload(row.id, input.receiptPayload);
+  } else if (!getReceiptPayload(row.id)) {
+    saveReceiptPayload(row.id, input.receiptPayload);
   }
   if (chainConfigured() && row.chain_status !== "submitted") {
     const published = await publish("attach_receipt", { id: row.id, receipt_hash: receiptHash }, row.id);

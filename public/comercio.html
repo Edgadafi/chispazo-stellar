@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChIspA · Asistente del comercio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="wrap chat">
+    <nav class="topnav" aria-label="Secciones">
+      <a href="/">Cuentas</a>
+      <a href="/comercio" aria-current="page">Asistente</a>
+      <a href="/cliente">Cliente</a>
+      <a href="/chispa">ChIspA</a>
+    </nav>
+    <p class="muted">Panel del comercio. Recibos verificables, CFDI de prueba y reportes. RFC y datos fiscales no van a Stellar.</p>
+    <h1>Asistente del comercio</h1>
+
+    <section class="card">
+      <label for="write-token">Token de escritura</label>
+      <input id="write-token" type="password" autocomplete="off" />
+    </section>
+
+    <section class="card">
+      <h2>Chat del comercio</h2>
+      <p class="muted">Escribe ayuda, ventas, reporte, csv, recibo rx_..., facturar rx_... o confirmar.</p>
+      <div id="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <form id="composer" class="composer">
+        <label class="muted" for="text">Mensaje</label>
+        <input id="text" name="text" autocomplete="off" placeholder="Escribe ayuda" />
+        <button type="submit">Enviar</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Reportes</h2>
+      <label for="from">Desde</label>
+      <input id="from" type="date" />
+      <label for="to">Hasta</label>
+      <input id="to" type="date" />
+      <button type="button" id="load-report">Ver reporte</button>
+      <button type="button" id="download-csv" class="btn-secondary">Exportar CSV</button>
+      <pre id="report" class="muted">Todavía no hay un reporte.</pre>
+    </section>
+
+    <section class="card">
+      <h2>CFDI 4.0 de prueba</h2>
+      <p class="muted">El modo demo genera un XML sin validez fiscal. El sandbox del PAC solo corre con llave de prueba. Cada venta se factura una sola vez.</p>
+      <label for="issuer-rfc">RFC del emisor</label>
+      <input id="issuer-rfc" autocomplete="off" />
+      <label for="customer-rfc">RFC del receptor</label>
+      <input id="customer-rfc" autocomplete="off" />
+      <label for="invoice-id">Cuenta por cobrar</label>
+      <input id="invoice-id" autocomplete="off" placeholder="rx_..." />
+      <button type="button" id="save-fiscal" class="btn-secondary">Guardar datos fiscales</button>
+      <button type="button" id="preview-invoice">Preparar CFDI</button>
+      <button type="button" id="confirm-invoice">Confirmar emisión</button>
+      <pre id="invoice" class="muted">Todavía no hay un CFDI.</pre>
+    </section>
+  </main>
+  <script type="module" src="/comercio.js"></script>
+</body>
+</html>

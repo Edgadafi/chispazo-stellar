@@ -4,6 +4,7 @@
  * Si un envío queda sin confirmación, se consulta el hash antes de reintentar.
  */
 import { contract, Keypair, Networks, rpc } from "@stellar/stellar-sdk";
+
 import { deleteMeta, getMeta, insertOperation, setMeta } from "./db.js";
 
 export type RelayerResult = {
@@ -202,4 +203,44 @@ export async function submitContractCall(input: {
     });
     return submitted;
   });
+}
+
+function hashHex(value: unknown): string | null {
+  if (!value) return null;
+  if (typeof value === "string" && HASH_RE.test(value)) return value.toLowerCase();
+  if (Buffer.isBuffer(value)) return value.toString("hex");
+  if (value instanceof Uint8Array) return Buffer.from(value).toString("hex");
+  return null;
+}
+
+export type ChainReceivable = {
+  id: string;
+  receipt_hash: string | null;
+  amount_cents: number;
+  status: string;
+};
+
+/** Lectura de solo consulta. Usa RPC, no Horizon. */
+export async function readReceivableOnChain(id: string): Promise<ChainReceivable | null> {
+  if (!chainConfigured()) return null;
+  const contractId = process.env.STELLAR_CONTRACT_ID?.trim() || "";
+  const server = new rpc.Server(rpcUrl());
+  const { result, isReadCall } = await server.queryContract<{
+    id?: unknown;
+    receipt_hash?: unknown;
+    amount_cents?: unknown;
+    status?: unknown;
+  }>(contractId, "get_receivable", { id }, networkPassphrase());
+  if (!isReadCall || !result) return null;
+  const status = typeof result.status === "string"
+    ? result.status
+    : result.status && typeof result.status === "object"
+      ? String(Object.keys(result.status as object)[0] || "")
+      : "";
+  return {
+    id: String(result.id || id),
+    receipt_hash: hashHex(result.receipt_hash),
+    amount_cents: Number(result.amount_cents || 0),
+    status,
+  };
 }

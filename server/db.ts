@@ -154,6 +154,29 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       payload_json TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS receipt_payloads (
+      receivable_id TEXT PRIMARY KEY,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS invoices (
+      receivable_id TEXT PRIMARY KEY,
+      status TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      xml TEXT,
+      uuid TEXT,
+      pac_id TEXT,
+      created_at TEXT NOT NULL,
+      issued_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS merchant_sessions (
+      id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL,
+      peer_id TEXT NOT NULL,
+      state_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(channel, peer_id)
+    );
   `);
   ensurePublicColumns(db);
   return db;
@@ -701,4 +724,113 @@ export function getOpenOrderForSession(sessionId: string): CustomerOrder | null 
     )
     .get(sessionId) as CustomerOrder | undefined;
   return row ?? null;
+}
+
+export function saveReceiptPayload(receivableId: string, payload: string) {
+  openDb()
+    .prepare(
+      `INSERT INTO receipt_payloads (receivable_id, payload, created_at) VALUES (?, ?, ?)
+       ON CONFLICT(receivable_id) DO NOTHING`,
+    )
+    .run(receivableId, payload, new Date().toISOString());
+}
+
+export function getReceiptPayload(receivableId: string): string | null {
+  const row = openDb()
+    .prepare("SELECT payload FROM receipt_payloads WHERE receivable_id = ?")
+    .get(receivableId) as { payload: string } | undefined;
+  return row?.payload ?? null;
+}
+
+export function listReceivableRows(): StoredReceivable[] {
+  return openDb()
+    .prepare("SELECT * FROM receivables ORDER BY issued_at ASC")
+    .all() as StoredReceivable[];
+}
+
+export type StoredInvoice = {
+  receivable_id: string;
+  status: "pending_confirm" | "issued";
+  mode: string;
+  xml: string | null;
+  uuid: string | null;
+  pac_id: string | null;
+  created_at: string;
+  issued_at: string | null;
+};
+
+export function getInvoice(receivableId: string): StoredInvoice | null {
+  const row = openDb().prepare("SELECT * FROM invoices WHERE receivable_id = ?").get(receivableId) as
+    | StoredInvoice
+    | undefined;
+  return row ?? null;
+}
+
+export function upsertInvoice(row: StoredInvoice) {
+  openDb()
+    .prepare(
+      `INSERT INTO invoices (receivable_id, status, mode, xml, uuid, pac_id, created_at, issued_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(receivable_id) DO UPDATE SET
+         status = excluded.status,
+         mode = excluded.mode,
+         xml = excluded.xml,
+         uuid = excluded.uuid,
+         pac_id = excluded.pac_id,
+         issued_at = excluded.issued_at`,
+    )
+    .run(
+      row.receivable_id,
+      row.status,
+      row.mode,
+      row.xml,
+      row.uuid,
+      row.pac_id,
+      row.created_at,
+      row.issued_at,
+    );
+}
+
+export function claimInvoiceIssue(receivableId: string): boolean {
+  const result = openDb()
+    .prepare(
+      `UPDATE invoices SET status = 'issued', issued_at = ?
+       WHERE receivable_id = ? AND status = 'pending_confirm'`,
+    )
+    .run(new Date().toISOString(), receivableId);
+  return Number(result.changes) === 1;
+}
+
+export type MerchantSession = {
+  id: string;
+  channel: string;
+  peer_id: string;
+  state_json: string;
+  updated_at: string;
+};
+
+export function getMerchantSession(channel: string, peerId: string): MerchantSession | null {
+  const row = openDb()
+    .prepare("SELECT * FROM merchant_sessions WHERE channel = ? AND peer_id = ?")
+    .get(channel, peerId) as MerchantSession | undefined;
+  return row ?? null;
+}
+
+export function getMerchantSessionById(id: string): MerchantSession | null {
+  const row = openDb().prepare("SELECT * FROM merchant_sessions WHERE id = ?").get(id) as
+    | MerchantSession
+    | undefined;
+  return row ?? null;
+}
+
+export function upsertMerchantSession(row: MerchantSession) {
+  openDb()
+    .prepare(
+      `INSERT INTO merchant_sessions (id, channel, peer_id, state_json, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(channel, peer_id) DO UPDATE SET
+         state_json = excluded.state_json,
+         updated_at = excluded.updated_at`,
+    )
+    .run(row.id, row.channel, row.peer_id, row.state_json, row.updated_at);
 }
