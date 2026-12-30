@@ -14,6 +14,9 @@ process.env.CHISPAZO_AGENT_MIN_SALES = "3";
 process.env.CHISPAZO_AGENT_RESTOCK_CENTS = "8000";
 process.env.CHISPAZO_AGENT_APPROVAL_CENTS = "10000";
 process.env.CHISPAZO_AGENT_MAX_PAY_CENTS = "50000";
+process.env.CHISPAZO_AGENT_MAX_REFERENCE_PER_MXN = "1";
+process.env.CHISPAZO_AGENT_CONFIRM_ATTEMPTS = "2";
+process.env.CHISPAZO_AGENT_CONFIRM_WAIT_MS = "0";
 process.env.CHISPAZO_TREASURY_IDENTITY = "treasury";
 process.env.CHISPAZO_AGENT_IDENTITY = "chispa";
 process.env.CHISPAZO_SUPPLIER_IDENTITY = "supplier-test";
@@ -38,7 +41,7 @@ const { setCliRunner } = await import("../server/agent/stellar-cli.js");
 const { toSmallestUnit } = await import("../server/agent/units.js");
 const { convertPayAmount, needsMerchantApproval } = await import("../server/agent/policy.js");
 const { configureWriteAuth } = await import("../server/auth.js");
-const { closeDb, openDb } = await import("../server/db.js");
+const { closeDb, getAgentPayment, openDb } = await import("../server/db.js");
 const { handle } = await import("../server/index.js");
 const { allocateReceivable, issueReceivable, simulateBankPayment } = await import("../server/flow.js");
 const {
@@ -104,6 +107,7 @@ assert.equal(convertPayAmount({ amountCents: 8000, decimals: 7, referencePerMxn:
 assert.equal(needsMerchantApproval(8000), false);
 assert.equal(needsMerchantApproval(15000), true);
 assert.throws(() => convertPayAmount({ amountCents: 50001, decimals: 7, referencePerMxn: "1" }), /payment_cap_exceeded/);
+assert.throws(() => convertPayAmount({ amountCents: 8000, decimals: 7, referencePerMxn: "2" }), /quote_exceeded/);
 assert.throws(() => toSmallestUnit({ amountCents: 1, decimals: 7, referencePerMxn: "0.333333" }), /amount_not_exact/);
 
 await assert.rejects(() => runStellar(["keys", "secret", "chispa"]), /cli_not_allowed|cli_arg_invalid/);
@@ -151,6 +155,24 @@ assert.equal(report.agent_spends.length, 1);
 assert.equal(report.agent_spends[0]?.spend_hash, paid.spend_hash);
 assert.equal(report.payments[0]?.spend_hash, paid.spend_hash);
 
+const pendingProposal = await proposeRestock();
+transferShouldTimeout = true;
+fetchStatus = "NOT_FOUND";
+const transfersBeforePending = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+await assert.rejects(() => payProposal(pendingProposal.id), /payment_pending/);
+const pendingRow = getAgentPayment(pendingProposal.id);
+assert.equal(pendingRow?.status, "submitted");
+assert.equal(pendingRow?.payment_tx_hash, PAY_HASH);
+await assert.rejects(() => payProposal(pendingProposal.id), /payment_pending/);
+assert.equal(
+  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
+  transfersBeforePending + 1,
+);
+fetchStatus = "SUCCESS";
+const recovered = await payProposal(pendingProposal.id);
+assert.equal(recovered.status, "paid");
+assert.equal(recovered.payment_tx_hash, PAY_HASH);
+
 const large = await proposeRestock({ amountCents: 15_000, supplierId: "supplier-test" });
 const waiting = await payProposal(large.id);
 assert.equal(waiting.status, "awaiting_approval");
@@ -159,7 +181,7 @@ await assert.rejects(() => payProposal(large.id), /approval_required/);
 const approved = await approvePayment(large.id);
 assert.equal(approved.status, "paid");
 assert.equal(approved.payment_tx_hash, LARGE_HASH);
-assert.equal(accountingReport().agent_spends.length, 2);
+assert.equal(accountingReport().agent_spends.length, 3);
 
 await assert.rejects(() => proposeRestock({ supplierId: "otro-proveedor" }), /supplier_not_allowed/);
 
@@ -190,7 +212,7 @@ const ok = await fetch(`${base}/api/chispa/report`, {
 });
 assert.equal(ok.status, 200);
 const body = await ok.json() as { agent_spends: Array<{ spend_hash: string }> };
-assert.equal(body.agent_spends.length, 2);
+assert.equal(body.agent_spends.length, 3);
 
 assert.equal(calls.some((call) => call.args.includes("mainnet")), false);
 assert.equal(calls.some((call) => call.args[0] === "token" && call.args[1] === "transfer-from"), true);

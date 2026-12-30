@@ -215,7 +215,6 @@ export async function proposeRestock(input?: { supplierId?: string; amountCents?
 
 async function submitAndConfirm(input: {
   start: () => Promise<{ hash: string; timedOut: boolean }>;
-  retry: () => Promise<{ hash: string; timedOut: boolean }>;
 }): Promise<string> {
   const first = await input.start();
   if (!first.hash) throw new Error("payment_hash_missing");
@@ -223,12 +222,31 @@ async function submitAndConfirm(input: {
   const checked = await confirmBeforeRetry(first.hash);
   if (checked === "SUCCESS") return first.hash;
   if (checked === "FAILED") throw new Error("payment_failed");
-  const second = await input.retry();
-  if (!second.hash) throw new Error("payment_hash_missing");
-  if (!second.timedOut) return second.hash;
-  const again = await confirmBeforeRetry(second.hash);
-  if (again === "SUCCESS") return second.hash;
-  throw new Error(again === "FAILED" ? "payment_failed" : `payment_pending:${second.hash}`);
+  throw new Error(`payment_pending:${first.hash}`);
+}
+
+function pendingHash(err: unknown): string | null {
+  const message = err instanceof Error ? err.message : "";
+  const match = message.match(/^payment_pending:([0-9a-f]{64})$/i);
+  return match?.[1]?.toLowerCase() || null;
+}
+
+function rememberPending(row: StoredAgentPayment, hash: string) {
+  row.status = "submitted";
+  row.payment_tx_hash = hash;
+  row.stellar_expert_url = expertTxUrl(hash);
+  updateAgentPayment(row);
+}
+
+async function confirmStoredPayment(row: StoredAgentPayment): Promise<"SUCCESS" | "FAILED" | "NOT_FOUND"> {
+  if (!row.payment_tx_hash) throw new Error("payment_hash_missing");
+  const checked = await confirmBeforeRetry(row.payment_tx_hash);
+  if (checked === "FAILED") {
+    row.status = "failed";
+    updateAgentPayment(row);
+    throw new Error("payment_failed");
+  }
+  return checked;
 }
 
 async function payWithAllowance(row: StoredAgentPayment): Promise<string> {
@@ -263,7 +281,7 @@ async function payWithAllowance(row: StoredAgentPayment): Promise<string> {
       throw err;
     }
   };
-  return submitAndConfirm({ start: runOnce, retry: runOnce });
+  return submitAndConfirm({ start: runOnce });
 }
 
 async function buildLargePayment(row: StoredAgentPayment): Promise<string> {
@@ -317,7 +335,7 @@ async function submitApprovedPayment(row: StoredAgentPayment): Promise<string> {
     throw new Error(`cli_failed:${text.trim().slice(0, 500)}`);
   };
 
-  return submitAndConfirm({ start: sendOnce, retry: sendOnce });
+  return submitAndConfirm({ start: sendOnce });
 }
 
 async function settlePaid(row: StoredAgentPayment, paymentHash: string): Promise<AgentPaymentView> {
@@ -354,13 +372,9 @@ export async function payProposal(paymentId: string): Promise<AgentPaymentView> 
   });
 
   if (row.status === "submitted" && row.payment_tx_hash) {
-    const checked = await confirmBeforeRetry(row.payment_tx_hash);
+    const checked = await confirmStoredPayment(row);
     if (checked === "SUCCESS") return settlePaid(row, row.payment_tx_hash);
-    if (checked === "FAILED") {
-      row.status = "failed";
-      updateAgentPayment(row);
-      throw new Error("payment_failed");
-    }
+    throw new Error(`payment_pending:${row.payment_tx_hash}`);
   }
 
   if (needsMerchantApproval(row.amount_cents)) {
@@ -370,8 +384,14 @@ export async function payProposal(paymentId: string): Promise<AgentPaymentView> 
     return publicPayment(row);
   }
 
-  const hash = await payWithAllowance(row);
-  return settlePaid(row, hash);
+  try {
+    const hash = await payWithAllowance(row);
+    return settlePaid(row, hash);
+  } catch (err) {
+    const hash = pendingHash(err);
+    if (hash) rememberPending(row, hash);
+    throw err;
+  }
 }
 
 export async function approvePayment(paymentId: string): Promise<AgentPaymentView> {
@@ -385,14 +405,19 @@ export async function approvePayment(paymentId: string): Promise<AgentPaymentVie
   if (!needsMerchantApproval(row.amount_cents) && row.status !== "submitted") {
     throw new Error("approval_not_required");
   }
-  const hash = row.status === "submitted" && row.payment_tx_hash
-    ? row.payment_tx_hash
-    : await submitApprovedPayment(row);
   if (row.status === "submitted" && row.payment_tx_hash) {
-    const checked = await confirmBeforeRetry(row.payment_tx_hash);
-    if (checked !== "SUCCESS") throw new Error(checked === "FAILED" ? "payment_failed" : `payment_pending:${row.payment_tx_hash}`);
+    const checked = await confirmStoredPayment(row);
+    if (checked === "SUCCESS") return settlePaid(row, row.payment_tx_hash);
+    throw new Error(`payment_pending:${row.payment_tx_hash}`);
   }
-  return settlePaid(row, hash);
+  try {
+    const hash = await submitApprovedPayment(row);
+    return settlePaid(row, hash);
+  } catch (err) {
+    const hash = pendingHash(err);
+    if (hash) rememberPending(row, hash);
+    throw err;
+  }
 }
 
 export function accountingReport() {

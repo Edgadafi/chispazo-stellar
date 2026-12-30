@@ -3,8 +3,9 @@
  * El tope por pago, la lista de proveedores y la conversión viven aquí.
  * El allowance on-chain sigue siendo el límite que aplica la red.
  */
+import { parseQuoteReference } from "../quote.js";
 import { identityAddress } from "./stellar-cli.js";
-import { toSmallestUnit, unitsToString } from "./units.js";
+import { parseDecimal, toSmallestUnit, unitsToString } from "./units.js";
 
 export type Supplier = {
   id: string;
@@ -31,7 +32,36 @@ export function agentConfig() {
     minSales: envInt("CHISPAZO_AGENT_MIN_SALES", 3),
     allowanceUnits: process.env.CHISPAZO_AGENT_ALLOWANCE_UNITS?.trim() || "5000000000",
     allowanceLedgers: envInt("CHISPAZO_AGENT_ALLOWANCE_LEDGERS", 17_280),
+    maxReferencePerMxn: process.env.CHISPAZO_AGENT_MAX_REFERENCE_PER_MXN?.trim() || "1",
   };
+}
+
+function compareDecimal(left: string, right: string): number {
+  const a = parseDecimal(left);
+  const b = parseDecimal(right);
+  const scale = a.scale > b.scale ? a.scale : b.scale;
+  const leftScaled = a.num * (scale / a.scale);
+  const rightScaled = b.num * (scale / b.scale);
+  if (leftScaled === rightScaled) return 0;
+  return leftScaled > rightScaled ? 1 : -1;
+}
+
+export function assertQuoteBound(referencePerMxn: string) {
+  const quote = parseQuoteReference(referencePerMxn);
+  const max = parseQuoteReference(agentConfig().maxReferencePerMxn);
+  if (compareDecimal(quote, max) > 0) throw new Error("quote_exceeded");
+  return quote;
+}
+
+export function maxPayUnits(decimals: number): bigint {
+  const cfg = agentConfig();
+  const quote = parseDecimal(assertQuoteBound(cfg.maxReferencePerMxn));
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error("decimals_invalid");
+  const numerator = BigInt(cfg.maxPayCents) * quote.num * 10n ** BigInt(decimals);
+  const denominator = 100n * quote.scale;
+  const units = numerator / denominator;
+  if (units <= 0n) throw new Error("invalid_amount");
+  return units;
 }
 
 export function parseAllowlist(raw = process.env.CHISPAZO_SUPPLIER_ALLOWLIST || ""): Supplier[] {
@@ -95,6 +125,8 @@ export function convertPayAmount(input: {
   referencePerMxn: string;
 }): { units: bigint; unitsText: string } {
   assertPaymentCap(input.amountCents);
-  const units = toSmallestUnit(input);
+  const referencePerMxn = assertQuoteBound(input.referencePerMxn);
+  const units = toSmallestUnit({ ...input, referencePerMxn });
+  if (units > maxPayUnits(input.decimals)) throw new Error("payment_units_exceeded");
   return { units, unitsText: unitsToString(units) };
 }

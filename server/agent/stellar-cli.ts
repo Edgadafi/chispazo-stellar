@@ -346,13 +346,29 @@ export async function fetchTxResult(hash: string): Promise<"SUCCESS" | "FAILED" 
   return "PENDING";
 }
 
+function confirmAttempts(): number {
+  const raw = Number(process.env.CHISPAZO_AGENT_CONFIRM_ATTEMPTS || "");
+  if (Number.isInteger(raw) && raw > 0) return raw;
+  return 8;
+}
+
+function confirmWaitMs(): number {
+  const raw = Number(process.env.CHISPAZO_AGENT_CONFIRM_WAIT_MS || "");
+  if (Number.isInteger(raw) && raw >= 0) return raw;
+  return 1000;
+}
+
 export async function confirmBeforeRetry(hash: string): Promise<"SUCCESS" | "FAILED" | "NOT_FOUND"> {
-  for (let i = 0; i < 8; i++) {
-    const status = await fetchTxResult(hash);
-    if (status === "SUCCESS" || status === "FAILED" || status === "NOT_FOUND") return status;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+  const attempts = confirmAttempts();
+  const waitMs = confirmWaitMs();
+  let last: "SUCCESS" | "FAILED" | "NOT_FOUND" | "PENDING" = "PENDING";
+  for (let i = 0; i < attempts; i++) {
+    last = await fetchTxResult(hash);
+    if (last === "SUCCESS" || last === "FAILED") return last;
+    if (i < attempts - 1 && waitMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
   }
-  const last = await fetchTxResult(hash);
-  if (last === "SUCCESS" || last === "FAILED" || last === "NOT_FOUND") return last;
+  if (last === "NOT_FOUND") return "NOT_FOUND";
   throw new Error(`payment_pending:${hash}`);
 }
