@@ -87,6 +87,20 @@ assert.equal(issued.status, 201);
 const row = await issued.json() as { id: string; status: string };
 assert.equal(row.status, "issued");
 
+const readDenied = await fetch(`${base}/api/stellar/receivables/${row.id}`);
+assert.equal(readDenied.status, 401);
+const readDeniedBody = await readDenied.json() as { merchant_ref?: string; payment_ref?: string };
+assert.equal(readDeniedBody.merchant_ref, undefined);
+assert.equal(readDeniedBody.payment_ref, undefined);
+
+const readOk = await fetch(`${base}/api/stellar/receivables/${row.id}`, {
+  headers: { authorization: `Bearer ${auth.token}` },
+});
+assert.equal(readOk.status, 200);
+const readRow = await readOk.json() as { id: string; merchant_ref: string };
+assert.equal(readRow.id, row.id);
+assert.equal(readRow.merchant_ref, "local_demo");
+
 server.close();
 closeDb();
 console.log("OK write-auth");

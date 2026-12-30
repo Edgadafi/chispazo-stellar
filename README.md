@@ -25,7 +25,7 @@ npm run setup:testnet
 npm start
 ```
 
-`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. Las escrituras de `/api/stellar/*` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback el servidor imprime el token y la página lo pide en el formulario. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token, certificado TLS y clave.
+`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. Las escrituras de `/api/stellar/*` y la lectura `GET /api/stellar/receivables/:id` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback el servidor imprime el token y la página lo pide en el formulario. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token, certificado TLS y clave.
 
 Detalle de arquitectura, límites y pendientes: [`docs/orbit-stellar-mvp.md`](docs/orbit-stellar-mvp.md).
 

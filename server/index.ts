@@ -72,6 +72,9 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     if (path === "/health") return json(res, 200, { ok: true, service: "chispazo-stellar" });
     const one = path.match(/^\/api\/stellar\/receivables\/([^/]+)$/);
     if (one) {
+      if (!writeAuthorized(req.headers.authorization)) {
+        return json(res, 401, { error: "unauthorized" });
+      }
       const row = getReceivable(decodeURIComponent(one[1]!));
       return row ? json(res, 200, row) : json(res, 404, { error: "not_found" });
     }
