@@ -1,6 +1,13 @@
-const statusEl = document.getElementById("status");
-const detailEl = document.getElementById("detail");
-const reportEl = document.getElementById("report");
+const view = document.querySelector("[role='tabpanel'][data-view='chispa']")
+  || document.querySelector("main[data-view='chispa']")
+  || document;
+function field(name) {
+  return view.querySelector(`[data-field="${name}"]`) || document.getElementById(name);
+}
+
+const statusEl = field("status");
+const detailEl = field("detail");
+const reportEl = field("report");
 let currentPaymentId = "";
 
 function token() {
@@ -44,7 +51,7 @@ async function refresh(message) {
   reportEl.textContent = JSON.stringify(report, null, 2);
 }
 
-document.getElementById("refresh")?.addEventListener("click", async () => {
+field("refresh")?.addEventListener("click", async () => {
   try {
     await refresh();
   } catch (err) {
@@ -52,7 +59,7 @@ document.getElementById("refresh")?.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("allowance")?.addEventListener("click", async () => {
+field("allowance")?.addEventListener("click", async () => {
   try {
     const row = await post("/api/chispa/allowance", {});
     await refresh(`Allowance vigente: ${row.allowance_units} unidades, vence en el ledger ${row.expiration_ledger}.`);
@@ -61,7 +68,7 @@ document.getElementById("allowance")?.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("propose")?.addEventListener("click", async () => {
+field("propose")?.addEventListener("click", async () => {
   try {
     const row = await post("/api/chispa/propose", {});
     currentPaymentId = row.id;
@@ -71,7 +78,7 @@ document.getElementById("propose")?.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("pay")?.addEventListener("click", async () => {
+field("pay")?.addEventListener("click", async () => {
   try {
     if (!currentPaymentId) throw new Error("Primero propone el reabasto.");
     const row = await post("/api/chispa/pay", { payment_id: currentPaymentId });
@@ -83,7 +90,7 @@ document.getElementById("pay")?.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("approve")?.addEventListener("click", async () => {
+field("approve")?.addEventListener("click", async () => {
   try {
     if (!currentPaymentId) throw new Error("No hay un pago pendiente.");
     const row = await post("/api/chispa/approve", { payment_id: currentPaymentId });

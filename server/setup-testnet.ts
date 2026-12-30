@@ -1,6 +1,6 @@
 /**
- * Crea la identidad del relayer, la fondea con Friendbot y despliega el contrato
- * en Stellar Testnet. No imprime secretos.
+ * Crea las identidades de Testnet, las fondea y despliega el contrato.
+ * No imprime secretos.
  */
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -8,18 +8,66 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
 
-const IDENTITY = "chispa-relayer";
+export const RELAYER_IDENTITY = "chispa-relayer";
+export const AGENT_IDENTITIES = ["treasury", "chispa", "supplier-test"] as const;
 
-function run(command: string, args: string[], inherit = true): string {
-  const result = spawnSync(command, args, {
+export function cliBin(): string {
+  return process.env.STELLAR_CLI_BIN?.trim() || "stellar";
+}
+
+export function runCli(args: string[], inherit = false): string {
+  const result = spawnSync(cliBin(), args, {
     encoding: "utf8",
+    shell: false,
     stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
   });
   if (result.status !== 0) {
     const detail = inherit ? "" : `${result.stderr || result.stdout || ""}`.trim();
-    throw new Error(`${command} ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
+    throw new Error(`stellar ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
   }
   return (result.stdout || "").trim();
+}
+
+export function requireCli301() {
+  const version = spawnSync(cliBin(), ["--version"], {
+    encoding: "utf8",
+    shell: false,
+  });
+  if (!/\bstellar 30\.1\.\d+\b/.test(`${version.stdout}\n${version.stderr}`)) {
+    throw new Error("cli_version_required");
+  }
+}
+
+export function listedIdentities(): Set<string> {
+  const listed = spawnSync(cliBin(), ["keys", "ls"], {
+    encoding: "utf8",
+    shell: false,
+  });
+  return new Set((listed.stdout || "").split(/\s+/).filter(Boolean));
+}
+
+export async function fundAddress(address: string) {
+  const url = `https://friendbot.stellar.org?addr=${encodeURIComponent(address)}`;
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await fetch(url);
+    lastStatus = res.status;
+    if (res.ok) return;
+    const body = await res.text();
+    if (res.status === 400 && /already funded|createAccountAlreadyExist/i.test(body)) return;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+  }
+  throw new Error(`friendbot_failed_${lastStatus}`);
+}
+
+export async function ensureFundedIdentity(name: string): Promise<string> {
+  if (!listedIdentities().has(name)) {
+    runCli(["keys", "generate", name, "--network", "testnet"]);
+  }
+  const publicKey = runCli(["keys", "public-key", name]);
+  await fundAddress(publicKey);
+  runCli(["keys", "fund", name, "--network", "testnet"]);
+  return publicKey;
 }
 
 export function upsertEnv(values: Record<string, string>, path = ".env") {
@@ -43,67 +91,74 @@ export function upsertEnv(values: Record<string, string>, path = ".env") {
   chmodSync(path, 0o600);
 }
 
-async function fund(address: string) {
-  const url = `https://friendbot.stellar.org?addr=${encodeURIComponent(address)}`;
-  const res = await fetch(url);
-  if (res.ok) return;
-  const body = await res.text();
-  if (res.status === 400 && /already funded|createAccountAlreadyExist/i.test(body)) return;
-  throw new Error(`friendbot_failed_${res.status}`);
+export function readEnvValue(key: string, path = ".env"): string {
+  if (!existsSync(path)) return "";
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (match?.[1] === key) return match[2]!.trim();
+  }
+  return "";
 }
 
 async function main() {
-  run("stellar", ["--version"]);
-  const listed = spawnSync("stellar", ["keys", "ls"], { encoding: "utf8" });
-  const names = (listed.stdout || "").split(/\s+/).filter(Boolean);
-  if (!names.includes(IDENTITY)) {
-    run("stellar", ["keys", "generate", IDENTITY, "--network", "testnet"]);
-  }
-  const publicKey = run("stellar", ["keys", "public-key", IDENTITY], false);
-  await fund(publicKey);
-  run("stellar", ["keys", "fund", IDENTITY, "--network", "testnet"]);
+  requireCli301();
 
-  run("stellar", ["contract", "build"]);
+  const relayer = await ensureFundedIdentity(RELAYER_IDENTITY);
+  console.log(`Identidad pública del relayer: ${relayer}`);
+
+  const agentAddresses: Record<string, string> = {};
+  for (const name of AGENT_IDENTITIES) {
+    const address = await ensureFundedIdentity(name);
+    agentAddresses[name] = address;
+    console.log(`Identidad pública ${name}: ${address}`);
+  }
+
+  runCli(["contract", "build"], true);
   const wasm = "target/wasm32v1-none/release/chispazo_stellar.wasm";
   if (!existsSync(wasm)) throw new Error(`missing_wasm:${wasm}`);
 
   const deployed = spawnSync(
-    "stellar",
+    cliBin(),
     [
       "contract",
       "deploy",
       "--wasm",
       wasm,
       "--source-account",
-      IDENTITY,
+      RELAYER_IDENTITY,
       "--network",
       "testnet",
       "--",
       "--relayer",
-      publicKey,
+      relayer,
     ],
-    { encoding: "utf8" },
+    { encoding: "utf8", shell: false },
   );
   if (deployed.status !== 0) {
     throw new Error(`deploy_failed: ${(deployed.stderr || deployed.stdout || "").trim()}`);
   }
-  const contractId = (deployed.stdout || "")
+  const contractId = `${deployed.stdout || ""}\n${deployed.stderr || ""}`
     .split(/\s+/)
     .map((part) => part.trim())
     .find((part) => /^C[A-Z0-9]{55}$/.test(part));
   if (!contractId) throw new Error(`deploy_missing_contract_id: ${(deployed.stdout || "").trim()}`);
 
-  const secret = run("stellar", ["keys", "secret", IDENTITY], false);
+  const secret = runCli(["keys", "secret", RELAYER_IDENTITY]);
   Keypair.fromSecret(secret);
 
+  const supplier = agentAddresses["supplier-test"]!;
   upsertEnv({
     STELLAR_NETWORK: "testnet",
     STELLAR_RPC_URL: "https://soroban-testnet.stellar.org",
     STELLAR_CONTRACT_ID: contractId,
     STELLAR_RELAYER_SECRET: secret,
+    CHISPAZO_TREASURY_IDENTITY: "treasury",
+    CHISPAZO_AGENT_IDENTITY: "chispa",
+    CHISPAZO_SUPPLIER_IDENTITY: "supplier-test",
+    CHISPAZO_SUPPLIER_ALLOWLIST: `supplier-test:${supplier}`,
+    CHISPAZO_AGENT_TOKEN: readEnvValue("CHISPAZO_AGENT_TOKEN") || "native",
   });
 
-  console.log(`Identidad pública del relayer: ${publicKey}`);
   console.log(`Contract ID: ${contractId}`);
   console.log(`Stellar Expert: https://stellar.expert/explorer/testnet/contract/${contractId}`);
   console.log("El secreto del relayer quedó en .env y no se imprime.");

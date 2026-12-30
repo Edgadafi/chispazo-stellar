@@ -1,8 +1,15 @@
-const thread = document.getElementById("thread");
-const form = document.getElementById("composer");
-const input = document.getElementById("text");
-const reportEl = document.getElementById("report");
-const invoiceEl = document.getElementById("invoice");
+const view = document.querySelector("[role='tabpanel'][data-view='comercio']")
+  || document.querySelector("main[data-view='comercio']")
+  || document;
+function field(name) {
+  return view.querySelector(`[data-field="${name}"]`) || document.getElementById(name);
+}
+
+const thread = field("thread");
+const form = field("composer");
+const input = field("text");
+const reportEl = field("report");
+const invoiceEl = field("invoice");
 let sessionId = sessionStorage.getItem("chispa_merchant_session") || "";
 let after = 0;
 const seen = new Set();
@@ -99,8 +106,8 @@ form?.addEventListener("submit", async (event) => {
 });
 
 function periodQuery() {
-  const from = document.getElementById("from")?.value || "";
-  const to = document.getElementById("to")?.value || "";
+  const from = field("from")?.value || "";
+  const to = field("to")?.value || "";
   const params = new URLSearchParams();
   if (from) params.set("from", from);
   if (to) params.set("to", to);
@@ -108,7 +115,7 @@ function periodQuery() {
   return query ? `?${query}` : "";
 }
 
-document.getElementById("load-report")?.addEventListener("click", async () => {
+field("load-report")?.addEventListener("click", async () => {
   try {
     const res = await fetch(`/api/comercio/reporte${periodQuery()}`, { headers: authHeaders() });
     const data = await res.json();
@@ -119,7 +126,7 @@ document.getElementById("load-report")?.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("download-csv")?.addEventListener("click", async () => {
+field("download-csv")?.addEventListener("click", async () => {
   try {
     const res = await fetch(`/api/comercio/reporte.csv${periodQuery()}`, { headers: authHeaders() });
     if (!res.ok) throw new Error("csv_failed");
@@ -139,20 +146,20 @@ async function loadFiscal() {
   const res = await fetch("/api/comercio/fiscal", { headers: authHeaders() });
   if (!res.ok) return;
   const data = await res.json();
-  const issuer = document.getElementById("issuer-rfc");
-  const customer = document.getElementById("customer-rfc");
+  const issuer = field("issuer-rfc");
+  const customer = field("customer-rfc");
   if (issuer) issuer.value = data.issuer_rfc || "";
   if (customer) customer.value = data.customer_rfc || "";
 }
 
-document.getElementById("save-fiscal")?.addEventListener("click", async () => {
+field("save-fiscal")?.addEventListener("click", async () => {
   try {
     const res = await fetch("/api/comercio/fiscal", {
       method: "POST",
       headers: authHeaders(true),
       body: JSON.stringify({
-        issuer_rfc: document.getElementById("issuer-rfc")?.value || "",
-        customer_rfc: document.getElementById("customer-rfc")?.value || "",
+        issuer_rfc: field("issuer-rfc")?.value || "",
+        customer_rfc: field("customer-rfc")?.value || "",
       }),
     });
     const data = await res.json();
@@ -163,9 +170,9 @@ document.getElementById("save-fiscal")?.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("preview-invoice")?.addEventListener("click", async () => {
+field("preview-invoice")?.addEventListener("click", async () => {
   try {
-    const receivableId = document.getElementById("invoice-id")?.value.trim() || "";
+    const receivableId = field("invoice-id")?.value.trim() || "";
     const res = await fetch("/api/comercio/facturar", {
       method: "POST",
       headers: authHeaders(true),
@@ -179,9 +186,9 @@ document.getElementById("preview-invoice")?.addEventListener("click", async () =
   }
 });
 
-document.getElementById("confirm-invoice")?.addEventListener("click", async () => {
+field("confirm-invoice")?.addEventListener("click", async () => {
   try {
-    const receivableId = document.getElementById("invoice-id")?.value.trim() || "";
+    const receivableId = field("invoice-id")?.value.trim() || "";
     const res = await fetch("/api/comercio/confirmar", {
       method: "POST",
       headers: authHeaders(true),
