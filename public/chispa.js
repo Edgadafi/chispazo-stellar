@@ -1,4 +1,6 @@
-const view = document.querySelector("[data-view='chispa']") || document;
+const view = document.querySelector("[role='tabpanel'][data-view='chispa']")
+  || document.querySelector("main[data-view='chispa']")
+  || document;
 function field(name) {
   return view.querySelector(`[data-field="${name}"]`) || document.getElementById(name);
 }

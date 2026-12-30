@@ -230,17 +230,26 @@ export async function readReceivableOnChain(id: string): Promise<ChainReceivable
     receipt_hash?: unknown;
     amount_cents?: unknown;
     status?: unknown;
+    value?: {
+      id?: unknown;
+      receipt_hash?: unknown;
+      amount_cents?: unknown;
+      status?: unknown;
+    };
   }>(contractId, "get_receivable", { id }, networkPassphrase());
   if (!isReadCall || !result) return null;
-  const status = typeof result.status === "string"
-    ? result.status
-    : result.status && typeof result.status === "object"
-      ? String(Object.keys(result.status as object)[0] || "")
-      : "";
+  const row = result.value && typeof result.value === "object" ? result.value : result;
+  const status = typeof row.status === "string"
+    ? row.status
+    : row.status && typeof row.status === "object" && "tag" in row.status
+      ? String((row.status as { tag?: unknown }).tag || "")
+      : row.status && typeof row.status === "object"
+        ? String(Object.keys(row.status as object)[0] || "")
+        : "";
   return {
-    id: String(result.id || id),
-    receipt_hash: hashHex(result.receipt_hash),
-    amount_cents: Number(result.amount_cents || 0),
+    id: String(row.id || id),
+    receipt_hash: hashHex(row.receipt_hash),
+    amount_cents: Number(row.amount_cents || 0),
     status,
   };
 }

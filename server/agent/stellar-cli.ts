@@ -98,7 +98,14 @@ function rejectUnsafe(args: string[], input?: string) {
   for (const arg of args) {
     if (!arg || /[\0\n\r]/.test(arg)) throw new Error("cli_arg_invalid");
     if (SECRET_RE.test(arg)) throw new Error("cli_secret_forbidden");
-    if (arg === "--network" || arg.startsWith("--network=")) {
+    if (
+      arg === "--network" ||
+      arg.startsWith("--network=") ||
+      arg === "--network-passphrase" ||
+      arg.startsWith("--network-passphrase=") ||
+      arg === "--rpc-url" ||
+      arg.startsWith("--rpc-url=")
+    ) {
       throw new Error("cli_network_locked");
     }
     if (arg === "mainnet" || arg === "pubnet" || arg === "public") {
@@ -217,7 +224,13 @@ function assertAllowlisted(args: string[]) {
 function withTestnet(args: string[]): string[] {
   if (args.length === 1 && args[0] === "--version") return args;
   if (args[0] === "keys") return args;
-  return [...args, "--network", "testnet"];
+  return [
+    ...args,
+    "--network",
+    "testnet",
+    "--network-passphrase",
+    "Test SDF Network ; September 2015",
+  ];
 }
 
 export function signingHashFromStderr(stderr: string): string {
