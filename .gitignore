@@ -7,3 +7,7 @@ dist/
 .stellar/
 .DS_Store
 *.log
+data/
+*.sqlite
+.agents/
+skills-lock.json
