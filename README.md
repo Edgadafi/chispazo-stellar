@@ -1,8 +1,12 @@
 # Chispazo × Stellar
 
-Cuentas por cobrar en MXN para el hackathon Orbit, track de pagos. El comercio registra la venta, un simulador local confirma el pago bancario y el contrato en Stellar Testnet separa tesorería y reserva fiscal estimada.
+Cuentas por cobrar en MXN para **Stellar Hacks: Full Orbit**. El comercio registra la venta, un simulador local confirma el pago bancario y el contrato en Stellar Testnet separa tesorería y reserva fiscal estimada.
+
+Está pensado para un comercio en México que cobra en pesos: el cliente pide, paga y recibe un recibo verificable; el comercio ve recibos, CFDI de prueba y reportes; el agente ChIspA paga a un proveedor de prueba con un allowance que vence.
 
 El pagador no instala wallet ni paga gas. La demo no mueve pesos reales. En cadena solo se guardan hashes con sal, montos y estados.
+
+No hay URL pública de la app. Los jueces clonan el repositorio y corren la demo en local con la sección **How to run**.
 
 ## Qué incluye
 
@@ -18,7 +22,83 @@ El pagador no instala wallet ni paga gas. La demo no mueve pesos reales. En cade
 - Asistente del comercio con recibos verificables, CFDI de prueba y reportes
 - Agente ChIspA con allowance de la tesorería, pago al proveedor de prueba y reporte de gastos
 
+## How to run
+
+La demo se corre en local. Hace falta red hacia Friendbot y el RPC de Stellar Testnet. `npm start` es el comando que arranca el servidor.
+
+### Requisitos
+
+| Herramienta | Versión que exige el código | Cómo comprobarla |
+| --- | --- | --- |
+| Node.js | `>=22` (`package.json` → `engines.node`) | `node -v` |
+| Stellar CLI | `30.1.x`. `setup:testnet` y el agente rechazan cualquier otra versión (`cli_version_required`) | `stellar --version` debe imprimir `stellar 30.1.` |
+| Rust | `1.91.0` o superior para `soroban-sdk` 30, según la [guía oficial de setup](https://developers.stellar.org/docs/build/smart-contracts/getting-started/setup) | `rustc --version` |
+| Target Wasm | `wasm32v1-none` | `rustup target list --installed` |
+
+Instala Node.js 22 o superior. Instala Rust con [rustup](https://rustup.rs/), actualiza a stable y agrega el target:
+
+```bash
+rustup update stable
+rustup target add wasm32v1-none
+```
+
+Instala Stellar CLI 30.1.x. La [instalación oficial](https://developers.stellar.org/docs/tools/cli/install-cli) cubre script, Homebrew, winget y cargo. El script de GitHub instala la última release; al 30 de diciembre de 2026 esa release es `30.1.0`. Si `stellar --version` no muestra `30.1.`, instala esa versión desde crates.io (hace falta un toolchain de Rust reciente; el crate `stellar-cli` 30.1.0 declara MSRV `1.93.0`):
+
+```bash
+cargo install --locked stellar-cli --version 30.1.0
+stellar --version
+```
+
+En Debian o Ubuntu, `stellar contract build` y `cargo install` necesitan un compilador C: `sudo apt update && sudo apt install -y build-essential`.
+
+### Pasos
+
+```bash
+git clone https://github.com/Edgadafi/chispazo-stellar.git
+cd chispazo-stellar
+npm install
+npm run setup:testnet
+npm start
+```
+
+1. `npm install` instala las dependencias de Node.
+2. `npm run setup:testnet` exige Stellar CLI `30.1.x`. Crea y fondea con Friendbot las identidades `chispa-relayer`, `treasury`, `chispa` y `supplier-test`, corre `stellar contract build`, despliega un contrato nuevo en Testnet y escribe `.env` con permisos `0600`. Imprime las claves públicas y el contract ID. El secreto del relayer queda solo en `.env`.
+3. `npm start` carga `.env` si existe y sirve la demo en [http://127.0.0.1:4177](http://127.0.0.1:4177). El panel está en `/`.
+
+Copia opcional de la plantilla, sin secretos: `cp .env.example .env`. `setup:testnet` también crea `.env` si no existe. No subas `.env` ni keypairs al repositorio.
+
+`npm run setup:agent` solo recrea y fondea `treasury`, `chispa` y `supplier-test`. El flujo completo de la demo usa `setup:testnet`.
+
+### Arrancar la demo
+
+Con el servidor en marcha:
+
+1. Abre [http://127.0.0.1:4177](http://127.0.0.1:4177).
+2. Copia el `Token de escritura` que imprime la consola y pégalo en el formulario del panel. Comercio y ChIspA lo envían como `Authorization: Bearer`.
+3. En **Cliente** escribe `menú`, luego `1`, luego `pagar`. Abre el QR o la liga `/pagar/:id` y simula el pago bancario.
+4. En **Comercio** pide el recibo, abre `/verificar/:id` y confirma que el hash recalculado coincide con el contrato. El CFDI de prueba pide confirmación.
+5. En **ChIspA** actualiza el estado, otorga el allowance, propone reabasto y paga al proveedor de prueba.
+
+El QR abre `/pagar/:id`. Las escrituras de `/api/stellar/*` y la lectura `GET /api/stellar/receivables/:id` piden el token. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token de al menos 16 caracteres, certificado TLS y clave. Sin credenciales de WhatsApp el bot corre en modo demo. El PDF público de `/api/verificar/:id.pdf` es de solo lectura.
+
+Si faltan `STELLAR_CONTRACT_ID` o `STELLAR_RELAYER_SECRET`, el panel igual arranca y el registro queda `local_only` en SQLite. Esa corrida no publica hashes en Testnet.
+
+Cada `setup:testnet` despliega un contrato nuevo y escribe su ID en `.env`. Los hashes de la sección siguiente corresponden a esta entrega. Un setup local posterior genera un contrato y hashes nuevos.
+
+### Pruebas opcionales
+
+```bash
+cargo test -p chispazo_stellar
+npm test
+```
+
+`cargo test` corre en nativo y no necesita el target Wasm. `npm test` cubre el servidor, los bots y el agente.
+
+Detalle de arquitectura, límites y hashes: [`docs/orbit-stellar-mvp.md`](docs/orbit-stellar-mvp.md).
+
 ## Testnet de esta entrega
+
+Estos identificadores son públicos. Los secretos de las identidades no están en el repositorio.
 
 - Contract ID: `CASCMS4ONOUPCYOGTLVMOYI5PBGJX6XQHCD7YOKFSYKUEDGHIYDI2EBU`
 - WASM: `a9f8528a19baa9d7f00b40a26f31b24a21ab1b3408a598b5b53c4e8ec6bfeec3`
@@ -43,50 +123,44 @@ Pago de ChIspA al proveedor de prueba:
 | Registro del gasto | [`86c03a3a7e83fe131780f7463c486e3f66a8908e3197bba2f9ca102bc006d854`](https://stellar.expert/explorer/testnet/tx/86c03a3a7e83fe131780f7463c486e3f66a8908e3197bba2f9ca102bc006d854) |
 | Hash del gasto | `881a89da8001538292350f4ae5336a188b6ce915ef53f218dc1023b168abce19` |
 
-`/verificar/rx_69b4305adb06` recalcula el hash y lo compara con el contrato.
+`/verificar/rx_69b4305adb06` recalcula el hash y lo compara con el contrato de esta entrega. Esa ruta lee el SQLite local de la corrida que emitió el recibo. En un clon nuevo, verifica el contrato y las transacciones en Stellar Expert, y usa `/verificar/:id` con el recibo de tu propia corrida.
 
 ## Real y simulado
 
 Real en Stellar Testnet: identidades, fondeo con Friendbot, contrato, issue, settle, recibo, allowance, `transfer-from` y registro del gasto.
 
-Simulado: pago bancario, WhatsApp sin credenciales, CFDI demo sin validez fiscal, cotización `simulated_fallback` y Etherfuse `testnet_sim`. x402 y MPP no entran en esta demo.
-
-## Comandos
-
-```bash
-cargo test -p chispazo_stellar
-npm install
-npm test
-npm run setup:testnet
-npm start
-```
-
-`npm run setup:testnet` crea y fondea `chispa-relayer`, `treasury`, `chispa` y `supplier-test`, despliega el contrato y escribe `.env` sin imprimir secretos. `npm run setup:agent` solo recrea las identidades del agente. Luego abre `http://127.0.0.1:4177`. El panel está en `/`. El QR abre `/pagar/:id`. Las escrituras de `/api/stellar/*` y la lectura `GET /api/stellar/receivables/:id` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback el servidor imprime el token y el panel lo pide en el formulario. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token, certificado TLS y clave. Sin credenciales de WhatsApp el bot corre en modo demo. El PDF público de `/api/verificar/:id.pdf` es de solo lectura.
-
-Detalle de arquitectura, límites y hashes: [`docs/orbit-stellar-mvp.md`](docs/orbit-stellar-mvp.md).
+Simulado o incompleto: pago bancario, WhatsApp sin credenciales, CFDI demo sin validez fiscal, cotización `simulated_fallback` y Etherfuse `testnet_sim`. x402 y MPP no entran en esta demo. La reserva fiscal es una estimación, no un cálculo fiscal. No hay despliegue público de la app.
 
 ## Variables
 
-Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
+Copia `.env.example`. No pongas secretos ni keypairs en el repositorio. `setup:testnet` rellena las de Stellar y del agente. El resto puede quedar vacío para la demo local.
 
 | Variable | Uso |
 | --- | --- |
+| `PORT` | Puerto HTTP. Vacío = `4177` |
+| `HOST` | Interfaz de escucha. Vacío = `127.0.0.1` |
 | `STELLAR_NETWORK` | `testnet` |
-| `STELLAR_RPC_URL` | RPC de Stellar Testnet |
-| `STELLAR_CONTRACT_ID` | Contract id, cuando exista |
+| `STELLAR_RPC_URL` | RPC de Stellar Testnet. Vacío = `https://soroban-testnet.stellar.org` |
+| `STELLAR_CONTRACT_ID` | Contract id del despliegue local |
 | `STELLAR_RELAYER_SECRET` | Secreto del relayer, solo en el servidor |
-| `CHISPAZO_WRITE_TOKEN` | Token de las escrituras HTTP. Obligatorio fuera de loopback |
+| `STELLAR_CLI_BIN` | Ruta del binario `stellar`. Vacío = `stellar` en el `PATH` |
+| `CHISPAZO_WRITE_TOKEN` | Token de las escrituras HTTP. En loopback, si está vacío, el servidor genera uno y lo imprime. Obligatorio fuera de loopback |
 | `CHISPAZO_SESSION_LIMIT` | Sesiones nuevas del simulador por IP en la ventana |
 | `CHISPAZO_MESSAGE_LIMIT` | Mensajes por sesión en la ventana |
 | `CHISPAZO_CHECKOUT_LIMIT` | Cobros por sesión en la ventana |
+| `CHISPAZO_PAY_LIMIT` | Intentos de pago por cliente en la ventana |
 | `CHISPAZO_PUBLIC_RELAYER_MAX` | Escrituras públicas simultáneas en la cola del relayer |
 | `CHISPAZO_AI_TIMEOUT_MS` | Tiempo máximo de una llamada al modelo |
 | `CHISPAZO_AI_SESSION_LIMIT` | Llamadas al modelo por sesión en la ventana |
+| `CHISPAZO_AI_GLOBAL_LIMIT` | Llamadas al modelo globales en la ventana |
+| `CHISPAZO_AI_API_KEY` | Clave del modelo. Vacío = el bot responde a comandos |
+| `CHISPAZO_AI_MODEL` | Modelo. Vacío = `gpt-4o-mini` |
+| `OPENAI_API_KEY` | Alternativa a `CHISPAZO_AI_API_KEY` |
 | `CHISPAZO_TLS_CERT` | Certificado TLS. Obligatorio fuera de loopback |
 | `CHISPAZO_TLS_KEY` | Clave TLS. Obligatoria fuera de loopback |
 | `CHISPAZO_ALLOWED_HOSTS` | Hosts extra permitidos. Obligatorio si `HOST` es `0.0.0.0` |
 | `CHISPAZO_DB_PATH` | Ruta de SQLite. Vacío = `data/chispazo.sqlite` |
-| `STELLAR_QUOTE_URL` | Feed opcional de cotización |
+| `STELLAR_QUOTE_URL` | Feed opcional de cotización. Vacío = `simulated_fallback` |
 | `ETHERFUSE_MODE` | `testnet_sim` o `live` |
 | `ETHERFUSE_API_URL` | Endpoint live, si existe |
 | `ETHERFUSE_API_KEY` | Credencial live, solo en el servidor |
@@ -95,6 +169,9 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `WHATSAPP_APP_SECRET` | Secreto para `X-Hub-Signature-256` |
 | `WHATSAPP_VERIFY_TOKEN` | Token de verificación del webhook |
 | `WHATSAPP_TEST_NUMBER` | Si existe, solo ese remitente entra al bot |
+| `CHISPAZO_MERCHANT_NUMBER` | Número autorizado del comercio. Vacío = el asistente solo corre en `/comercio` y en la vista Comercio del panel |
+| `CFDI_MODE` | `demo` = XML de ejemplo sin validez fiscal. `sandbox` = PAC de prueba |
+| `FACTURAPI_API_KEY` | Credencial del PAC, solo en el servidor |
 | `CHISPAZO_CHARGE_TTL_SECONDS` | Vencimiento del cobro. Vacío = 900 |
 | `CHISPAZO_PUBLIC_URL` | Origen público del QR. Vacío = Host de la petición |
 | `CHISPAZO_PUBLIC_RETENTION_MS` | Tiempo que se conservan sesiones inactivas, ids de mensaje y bandeja. Vacío = 86400000 |
@@ -102,5 +179,10 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `CHISPAZO_MAX_INBOUND_PER_CLIENT` | Ids de mensaje guardados por IP del simulador o teléfono de WhatsApp. Vacío = 800 |
 | `CHISPAZO_MAX_SESSIONS_PER_CLIENT` | Sesiones guardadas por IP del simulador o teléfono de WhatsApp. Vacío = 20 |
 | `CHISPAZO_CHECKOUT_CLIENT_LIMIT` | Cobros por cliente en la ventana. Vacío = 8 |
+| `CHISPAZO_TREASURY_IDENTITY` | Identidad local de la tesorería. Vacío = `treasury` |
+| `CHISPAZO_AGENT_IDENTITY` | Identidad local de ChIspA. Vacío = `chispa` |
+| `CHISPAZO_SUPPLIER_IDENTITY` | Identidad local del proveedor. Vacío = `supplier-test` |
+| `CHISPAZO_SUPPLIER_ALLOWLIST` | Proveedores permitidos, `nombre:G...` |
+| `CHISPAZO_AGENT_TOKEN` | Activo del allowance. Vacío = `native` |
 
 Explorador: [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).
