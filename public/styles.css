@@ -106,6 +106,17 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 2px solid var(--color-primary);
 }
 
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 8px;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .chat {
   display: flex;
   flex-direction: column;

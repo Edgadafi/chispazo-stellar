@@ -98,6 +98,27 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       tx_hash TEXT,
       stellar_expert_url TEXT
     );
+    CREATE TABLE IF NOT EXISTS agent_payments (
+      id TEXT PRIMARY KEY,
+      spend_ref TEXT NOT NULL UNIQUE,
+      supplier_id TEXT NOT NULL,
+      supplier_address TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      amount_units TEXT NOT NULL,
+      decimals INTEGER NOT NULL,
+      quote_source TEXT NOT NULL,
+      reference_per_mxn TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL,
+      unsigned_xdr TEXT,
+      payment_tx_hash TEXT,
+      spend_hash TEXT,
+      payee_hash TEXT,
+      record_tx_hash TEXT,
+      stellar_expert_url TEXT,
+      created_at TEXT NOT NULL,
+      paid_at TEXT
+    );
     CREATE TABLE IF NOT EXISTS customer_sessions (
       id TEXT PRIMARY KEY,
       channel TEXT NOT NULL,
@@ -348,6 +369,130 @@ export function updateAgentSpendTx(input: {
       `UPDATE agent_spends SET tx_hash = ?, stellar_expert_url = ? WHERE spend_hash = ?`,
     )
     .run(input.txHash, input.expertUrl, input.spendHash);
+}
+
+export function listAgentSpends(): StoredAgentSpend[] {
+  return openDb()
+    .prepare(
+      `SELECT spend_hash, payee_hash, amount_cents, recorded_at, tx_hash, stellar_expert_url
+       FROM agent_spends ORDER BY recorded_at ASC`,
+    )
+    .all() as StoredAgentSpend[];
+}
+
+export function countSettledSales(): number {
+  const row = openDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM receivables WHERE status IN ('settled', 'allocated')`,
+    )
+    .get() as { n: number };
+  return Number(row.n);
+}
+
+export type AgentPaymentStatus =
+  | "proposed"
+  | "awaiting_approval"
+  | "submitted"
+  | "paid"
+  | "failed";
+
+export type StoredAgentPayment = {
+  id: string;
+  spend_ref: string;
+  supplier_id: string;
+  supplier_address: string;
+  amount_cents: number;
+  amount_units: string;
+  decimals: number;
+  quote_source: string;
+  reference_per_mxn: string;
+  reason: string;
+  status: AgentPaymentStatus;
+  unsigned_xdr: string | null;
+  payment_tx_hash: string | null;
+  spend_hash: string | null;
+  payee_hash: string | null;
+  record_tx_hash: string | null;
+  stellar_expert_url: string | null;
+  created_at: string;
+  paid_at: string | null;
+};
+
+export function insertAgentPayment(row: StoredAgentPayment) {
+  openDb()
+    .prepare(
+      `INSERT INTO agent_payments (
+        id, spend_ref, supplier_id, supplier_address, amount_cents, amount_units, decimals,
+        quote_source, reference_per_mxn, reason, status, unsigned_xdr, payment_tx_hash,
+        spend_hash, payee_hash, record_tx_hash, stellar_expert_url, created_at, paid_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      row.id,
+      row.spend_ref,
+      row.supplier_id,
+      row.supplier_address,
+      row.amount_cents,
+      row.amount_units,
+      row.decimals,
+      row.quote_source,
+      row.reference_per_mxn,
+      row.reason,
+      row.status,
+      row.unsigned_xdr,
+      row.payment_tx_hash,
+      row.spend_hash,
+      row.payee_hash,
+      row.record_tx_hash,
+      row.stellar_expert_url,
+      row.created_at,
+      row.paid_at,
+    );
+}
+
+export function getAgentPayment(id: string): StoredAgentPayment | null {
+  const row = openDb().prepare("SELECT * FROM agent_payments WHERE id = ?").get(id) as
+    | StoredAgentPayment
+    | undefined;
+  return row ?? null;
+}
+
+export function updateAgentPayment(row: StoredAgentPayment) {
+  openDb()
+    .prepare(
+      `UPDATE agent_payments SET
+        status = ?, unsigned_xdr = ?, payment_tx_hash = ?, spend_hash = ?, payee_hash = ?,
+        record_tx_hash = ?, stellar_expert_url = ?, paid_at = ?
+       WHERE id = ?`,
+    )
+    .run(
+      row.status,
+      row.unsigned_xdr,
+      row.payment_tx_hash,
+      row.spend_hash,
+      row.payee_hash,
+      row.record_tx_hash,
+      row.stellar_expert_url,
+      row.paid_at,
+      row.id,
+    );
+}
+
+export function listAgentPayments(): StoredAgentPayment[] {
+  return openDb()
+    .prepare("SELECT * FROM agent_payments ORDER BY created_at ASC")
+    .all() as StoredAgentPayment[];
+}
+
+export function latestOpenProposal(): StoredAgentPayment | null {
+  const row = openDb()
+    .prepare(
+      `SELECT * FROM agent_payments
+       WHERE status IN ('proposed', 'awaiting_approval', 'submitted')
+       ORDER BY created_at DESC LIMIT 1`,
+    )
+    .get() as StoredAgentPayment | undefined;
+  return row ?? null;
 }
 
 export type CustomerSession = {

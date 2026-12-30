@@ -38,6 +38,14 @@ import {
 import { clientKey } from "./limits.js";
 import { readPublicCharge } from "./orders.js";
 import { qrPng } from "./qr.js";
+import {
+  accountingReport,
+  agentStatus,
+  approvePayment,
+  grantAgentAllowance,
+  payProposal,
+  proposeRestock,
+} from "./agent/chispa.js";
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const MAX_BODY = 16_384;
@@ -46,8 +54,10 @@ const MAX_WEBHOOK_BODY = 262_144;
 const STATIC: Record<string, [string, string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/cliente": ["cliente.html", "text/html; charset=utf-8"],
+  "/chispa": ["chispa.html", "text/html; charset=utf-8"],
   "/stellar.js": ["stellar.js", "text/javascript; charset=utf-8"],
   "/cliente.js": ["cliente.js", "text/javascript; charset=utf-8"],
+  "/chispa.js": ["chispa.js", "text/javascript; charset=utf-8"],
   "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/logo.svg": ["logo.svg", "image/svg+xml"],
@@ -159,6 +169,13 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const challenge = verifyWebhookChallenge(url.searchParams);
       if (!challenge) return json(res, 403, { error: "webhook_verify_failed" });
       return text(res, 200, challenge);
+    }
+    if (path === "/api/chispa/status" || path === "/api/chispa/report") {
+      if (!writeAuthorized(req.headers.authorization)) {
+        return json(res, 401, { error: "unauthorized" });
+      }
+      if (path === "/api/chispa/status") return json(res, 200, await agentStatus());
+      return json(res, 200, accountingReport());
     }
     const one = path.match(/^\/api\/stellar\/receivables\/([^/]+)$/);
     if (one) {
@@ -289,10 +306,29 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
         amountCents: Number(b.amount_cents),
       }));
     }
+    if (path === "/api/chispa/allowance") {
+      return json(res, 200, await grantAgentAllowance());
+    }
+    if (path === "/api/chispa/propose") {
+      return json(res, 201, await proposeRestock({
+        supplierId: typeof b.supplier_id === "string" ? b.supplier_id : undefined,
+        amountCents: b.amount_cents === undefined ? undefined : Number(b.amount_cents),
+      }));
+    }
+    if (path === "/api/chispa/pay") {
+      return json(res, 200, await payProposal(String(b.payment_id || "")));
+    }
+    if (path === "/api/chispa/approve") {
+      return json(res, 200, await approvePayment(String(b.payment_id || "")));
+    }
     return json(res, 404, { error: "not_found" });
   } catch (err) {
     const message = err instanceof Error ? err.message : "stellar_failed";
-    return json(res, message === "receivable_not_found" ? 404 : 409, { error: message });
+    const status =
+      message === "receivable_not_found" || message === "payment_not_found" ? 404
+      : message === "unauthorized" ? 401
+      : 409;
+    return json(res, status, { error: message });
   }
 }
 
@@ -312,6 +348,7 @@ export function startServer() {
   server.listen(port, host, () => {
     console.log(`Chispazo × Stellar en ${scheme}://${host}:${port}`);
     console.log(`Simulador del cliente: ${scheme}://${host}:${port}/cliente`);
+    console.log(`Agente ChIspA: ${scheme}://${host}:${port}/chispa`);
     if (isLoopbackHost(host)) {
       console.log(`Token de escritura: ${auth.token}`);
     }

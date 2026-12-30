@@ -11,9 +11,10 @@
     "dev": "tsx watch server/index.ts",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/stellar-flow.test.ts && tsx tests/relayer-queue.test.ts && tsx tests/write-auth.test.ts && tsx tests/relayer-pending.test.ts && tsx tests/setup-env-mode.test.ts && tsx tests/customer-bot.test.ts && tsx tests/customer-limits.test.ts && tsx tests/customer-lock.test.ts && tsx tests/customer-caps.test.ts && tsx tests/customer-client.test.ts",
+    "test": "tsx tests/stellar-flow.test.ts && tsx tests/relayer-queue.test.ts && tsx tests/write-auth.test.ts && tsx tests/relayer-pending.test.ts && tsx tests/setup-env-mode.test.ts && tsx tests/customer-bot.test.ts && tsx tests/customer-limits.test.ts && tsx tests/customer-lock.test.ts && tsx tests/customer-caps.test.ts && tsx tests/customer-client.test.ts && tsx tests/chispa-agent.test.ts",
     "test:contract": "cargo test -p chispazo_stellar",
-    "setup:testnet": "tsx server/setup-testnet.ts"
+    "setup:testnet": "tsx server/setup-testnet.ts",
+    "setup:agent": "tsx server/agent/setup.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",
