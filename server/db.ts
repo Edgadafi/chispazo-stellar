@@ -777,7 +777,8 @@ export function upsertInvoice(row: StoredInvoice) {
          xml = excluded.xml,
          uuid = excluded.uuid,
          pac_id = excluded.pac_id,
-         issued_at = excluded.issued_at`,
+         issued_at = excluded.issued_at
+       WHERE invoices.status != 'issued'`,
     )
     .run(
       row.receivable_id,
@@ -798,6 +799,40 @@ export function claimInvoiceIssue(receivableId: string): boolean {
        WHERE receivable_id = ? AND status = 'pending_confirm'`,
     )
     .run(new Date().toISOString(), receivableId);
+  return Number(result.changes) === 1;
+}
+
+export function saveInvoicePacId(receivableId: string, pacId: string, uuid: string) {
+  openDb()
+    .prepare(
+      `UPDATE invoices SET pac_id = ?, uuid = ?
+       WHERE receivable_id = ? AND status = 'issued'`,
+    )
+    .run(pacId, uuid, receivableId);
+}
+
+export function completeIssuedInvoice(input: {
+  receivableId: string;
+  xml: string;
+  uuid: string;
+  pacId: string | null;
+  mode: string;
+}) {
+  openDb()
+    .prepare(
+      `UPDATE invoices SET xml = ?, uuid = ?, pac_id = ?, mode = ?
+       WHERE receivable_id = ? AND status = 'issued'`,
+    )
+    .run(input.xml, input.uuid, input.pacId, input.mode, input.receivableId);
+}
+
+export function releaseInvoiceClaim(receivableId: string): boolean {
+  const result = openDb()
+    .prepare(
+      `UPDATE invoices SET status = 'pending_confirm', issued_at = NULL
+       WHERE receivable_id = ? AND status = 'issued' AND xml IS NULL AND pac_id IS NULL`,
+    )
+    .run(receivableId);
   return Number(result.changes) === 1;
 }
 

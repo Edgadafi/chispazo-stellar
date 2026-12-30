@@ -8,9 +8,12 @@
 import { randomBytes } from "node:crypto";
 import {
   claimInvoiceIssue,
+  completeIssuedInvoice,
   getInvoice,
   getMeta,
   getReceivableRow,
+  releaseInvoiceClaim,
+  saveInvoicePacId,
   setMeta,
   upsertInvoice,
   type StoredInvoice,
@@ -175,13 +178,17 @@ function invoiceItems(receivableId: string, amountCents: number) {
   ];
 }
 
-async function issueSandbox(receivableId: string, amountCents: number, profile: FiscalProfile): Promise<{
-  xml: string;
+function sandboxKey(): string {
+  const key = process.env.FACTURAPI_API_KEY?.trim() || "";
+  if (!key.startsWith("sk_test_")) throw new Error("cfdi_sandbox_unconfigured");
+  return key;
+}
+
+async function createSandboxInvoice(receivableId: string, amountCents: number, profile: FiscalProfile): Promise<{
   uuid: string;
   pac_id: string;
 }> {
-  const key = process.env.FACTURAPI_API_KEY?.trim() || "";
-  if (!key.startsWith("sk_test_")) throw new Error("cfdi_sandbox_unconfigured");
+  const key = sandboxKey();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
   try {
@@ -211,16 +218,26 @@ async function issueSandbox(receivableId: string, amountCents: number, profile: 
     const invoice = (await created.json()) as { id?: string; uuid?: string };
     const pacId = String(invoice.id || "");
     if (!pacId) throw new Error("cfdi_sandbox_failed");
+    return {
+      uuid: String(invoice.uuid || pacId),
+      pac_id: pacId,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchSandboxXml(pacId: string): Promise<string> {
+  const key = sandboxKey();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
     const xmlRes = await fetch(`https://www.facturapi.io/v2/invoices/${encodeURIComponent(pacId)}/xml`, {
       signal: controller.signal,
       headers: { authorization: `Bearer ${key}` },
     });
     if (!xmlRes.ok) throw new Error("cfdi_sandbox_failed");
-    return {
-      xml: await xmlRes.text(),
-      uuid: String(invoice.uuid || pacId),
-      pac_id: pacId,
-    };
+    return await xmlRes.text();
   } finally {
     clearTimeout(timer);
   }
@@ -250,6 +267,10 @@ export function previewInvoice(receivableId: string): InvoicePreview {
       note: "Esta venta ya tiene CFDI. No se emite otra vez.",
     };
   }
+  const latest = getInvoice(receivableId);
+  if (latest?.status === "issued") {
+    return previewInvoice(receivableId);
+  }
   const mode = cfdiMode();
   upsertInvoice({
     receivable_id: receivableId,
@@ -277,39 +298,85 @@ export function previewInvoice(receivableId: string): InvoicePreview {
   };
 }
 
-export async function confirmInvoice(receivableId: string): Promise<StoredInvoice> {
-  const row = requireSettled(receivableId);
-  const existing = getInvoice(receivableId);
-  if (existing?.status === "issued") return existing;
-  if (!existing || existing.status !== "pending_confirm") throw new Error("invoice_not_previewed");
+const inflightIssues = new Map<string, Promise<StoredInvoice>>();
+
+async function waitForIssuedXml(receivableId: string): Promise<StoredInvoice> {
+  const pending = inflightIssues.get(receivableId);
+  if (pending) return pending;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    const row = getInvoice(receivableId);
+    if (row?.status === "issued" && row.xml) return row;
+    if (row?.status === "pending_confirm") return confirmInvoice(receivableId);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("invoice_issue_failed");
+}
+
+async function finishClaimedInvoice(receivableId: string, amountCents: number): Promise<StoredInvoice> {
+  const current = getInvoice(receivableId);
+  if (!current || current.status !== "issued") throw new Error("invoice_issue_failed");
+  if (current.xml) return current;
   const profile = readFiscalProfile();
   const mode = cfdiMode();
   let xml = "";
-  let uuid = "";
-  let pacId: string | null = null;
+  let uuid = current.uuid || "";
+  let pacId = current.pac_id;
   if (mode === "sandbox") {
-    const issued = await issueSandbox(receivableId, row.amount_cents, profile);
-    xml = issued.xml;
-    uuid = issued.uuid;
-    pacId = issued.pac_id;
+    if (!pacId) {
+      const created = await createSandboxInvoice(receivableId, amountCents, profile);
+      pacId = created.pac_id;
+      uuid = created.uuid;
+      saveInvoicePacId(receivableId, pacId, uuid);
+    }
+    xml = await fetchSandboxXml(pacId);
   } else {
-    xml = demoXml(receivableId, row.amount_cents, profile);
+    xml = demoXml(receivableId, amountCents, profile);
     uuid = xml.match(/UUID="([^"]+)"/)?.[1] || `DEMO-${receivableId}`;
   }
-  upsertInvoice({
-    ...existing,
-    status: "pending_confirm",
-    mode,
+  completeIssuedInvoice({
+    receivableId,
     xml,
     uuid,
-    pac_id: pacId,
+    pacId,
+    mode,
   });
-  if (!claimInvoiceIssue(receivableId)) {
-    const again = getInvoice(receivableId);
-    if (again?.status === "issued") return again;
-    throw new Error("invoice_issue_failed");
+  const issued = getInvoice(receivableId);
+  if (!issued?.xml) throw new Error("invoice_issue_failed");
+  return issued;
+}
+
+async function issueClaimedInvoice(receivableId: string): Promise<StoredInvoice> {
+  const row = requireSettled(receivableId);
+  const existing = getInvoice(receivableId);
+  if (existing?.status === "issued" && existing.xml) return existing;
+  if (existing?.status === "issued") {
+    try {
+      return await finishClaimedInvoice(receivableId, row.amount_cents);
+    } catch (err) {
+      releaseInvoiceClaim(receivableId);
+      throw err;
+    }
   }
-  return getInvoice(receivableId)!;
+  if (!existing || existing.status !== "pending_confirm") throw new Error("invoice_not_previewed");
+  if (!claimInvoiceIssue(receivableId)) return waitForIssuedXml(receivableId);
+  try {
+    return await finishClaimedInvoice(receivableId, row.amount_cents);
+  } catch (err) {
+    releaseInvoiceClaim(receivableId);
+    throw err;
+  }
+}
+
+export async function confirmInvoice(receivableId: string): Promise<StoredInvoice> {
+  const pending = inflightIssues.get(receivableId);
+  if (pending) return pending;
+  const work = issueClaimedInvoice(receivableId);
+  inflightIssues.set(receivableId, work);
+  try {
+    return await work;
+  } finally {
+    if (inflightIssues.get(receivableId) === work) inflightIssues.delete(receivableId);
+  }
 }
 
 export function publicInvoice(row: StoredInvoice) {
