@@ -35,13 +35,15 @@ process.env.CHISPAZO_SUPPLIER_ALLOWLIST = `supplier-test:${SUPPLIER}`;
 type Call = { args: string[]; input?: string };
 const calls: Call[] = [];
 let transferShouldTimeout = false;
+let transferTimeoutWithoutHash = false;
+let transferDelayMs = 0;
 let fetchStatus: "SUCCESS" | "NOT_FOUND" = "SUCCESS";
 
 const { setCliRunner } = await import("../server/agent/stellar-cli.js");
 const { toSmallestUnit } = await import("../server/agent/units.js");
 const { convertPayAmount, needsMerchantApproval } = await import("../server/agent/policy.js");
 const { configureWriteAuth } = await import("../server/auth.js");
-const { closeDb, getAgentPayment, openDb } = await import("../server/db.js");
+const { closeDb, getAgentPayment, openDb, updateAgentPayment } = await import("../server/db.js");
 const { handle } = await import("../server/index.js");
 const { allocateReceivable, issueReceivable, simulateBankPayment } = await import("../server/flow.js");
 const {
@@ -76,6 +78,11 @@ setCliRunner(async (args, input) => {
   if (args[0] === "token" && args[1] === "approve") return jsonOut({ tx_hash: APPROVE_HASH, result: null });
   if (args[0] === "ledger") return jsonOut({ sequence: 1000 });
   if (args[0] === "token" && args[1] === "transfer-from") {
+    if (transferDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, transferDelayMs));
+    if (transferTimeoutWithoutHash) {
+      transferTimeoutWithoutHash = false;
+      return { status: 124, stdout: "", stderr: "cli_timeout" };
+    }
     if (transferShouldTimeout) {
       transferShouldTimeout = false;
       return {
@@ -173,6 +180,33 @@ const recovered = await payProposal(pendingProposal.id);
 assert.equal(recovered.status, "paid");
 assert.equal(recovered.payment_tx_hash, PAY_HASH);
 
+const quietProposal = await proposeRestock();
+transferTimeoutWithoutHash = true;
+const transfersBeforeQuiet = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+await assert.rejects(() => payProposal(quietProposal.id), /payment_pending/);
+const quietRow = getAgentPayment(quietProposal.id);
+assert.equal(quietRow?.status, "submitted");
+assert.equal(quietRow?.payment_tx_hash, null);
+await assert.rejects(() => payProposal(quietProposal.id), /payment_pending/);
+assert.equal(
+  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
+  transfersBeforeQuiet + 1,
+);
+quietRow!.status = "failed";
+updateAgentPayment(quietRow!);
+
+const raceProposal = await proposeRestock();
+transferDelayMs = 40;
+const transfersBeforeRace = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+const raced = await Promise.allSettled([payProposal(raceProposal.id), payProposal(raceProposal.id)]);
+transferDelayMs = 0;
+assert.equal(
+  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
+  transfersBeforeRace + 1,
+);
+assert.equal(raced.filter((item) => item.status === "fulfilled").length >= 1, true);
+assert.equal(getAgentPayment(raceProposal.id)?.status, "paid");
+
 const large = await proposeRestock({ amountCents: 15_000, supplierId: "supplier-test" });
 const waiting = await payProposal(large.id);
 assert.equal(waiting.status, "awaiting_approval");
@@ -181,7 +215,7 @@ await assert.rejects(() => payProposal(large.id), /approval_required/);
 const approved = await approvePayment(large.id);
 assert.equal(approved.status, "paid");
 assert.equal(approved.payment_tx_hash, LARGE_HASH);
-assert.equal(accountingReport().agent_spends.length, 3);
+assert.equal(accountingReport().agent_spends.length, 4);
 
 await assert.rejects(() => proposeRestock({ supplierId: "otro-proveedor" }), /supplier_not_allowed/);
 
@@ -212,7 +246,34 @@ const ok = await fetch(`${base}/api/chispa/report`, {
 });
 assert.equal(ok.status, 200);
 const body = await ok.json() as { agent_spends: Array<{ spend_hash: string }> };
-assert.equal(body.agent_spends.length, 3);
+assert.equal(body.agent_spends.length, 4);
+
+const httpProposal = await proposeRestock();
+transferDelayMs = 40;
+const transfersBeforeHttp = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+const payHeaders = {
+  authorization: "Bearer test-write-token-32chars-ok",
+  "content-type": "application/json",
+};
+const httpPays = await Promise.all([
+  fetch(`${base}/api/chispa/pay`, {
+    method: "POST",
+    headers: payHeaders,
+    body: JSON.stringify({ payment_id: httpProposal.id }),
+  }),
+  fetch(`${base}/api/chispa/pay`, {
+    method: "POST",
+    headers: payHeaders,
+    body: JSON.stringify({ payment_id: httpProposal.id }),
+  }),
+]);
+transferDelayMs = 0;
+assert.equal(
+  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
+  transfersBeforeHttp + 1,
+);
+assert.equal(httpPays.some((res) => res.status === 200), true);
+assert.equal(getAgentPayment(httpProposal.id)?.status, "paid");
 
 assert.equal(calls.some((call) => call.args.includes("mainnet")), false);
 assert.equal(calls.some((call) => call.args[0] === "token" && call.args[1] === "transfer-from"), true);

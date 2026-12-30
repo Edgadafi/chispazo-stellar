@@ -457,6 +457,17 @@ export function getAgentPayment(id: string): StoredAgentPayment | null {
   return row ?? null;
 }
 
+export function claimAgentPayment(
+  id: string,
+  fromStatus: StoredAgentPayment["status"],
+  toStatus: StoredAgentPayment["status"],
+): boolean {
+  const result = openDb()
+    .prepare("UPDATE agent_payments SET status = ? WHERE id = ? AND status = ?")
+    .run(toStatus, id, fromStatus);
+  return Number(result.changes) === 1;
+}
+
 export function updateAgentPayment(row: StoredAgentPayment) {
   openDb()
     .prepare(

@@ -46,10 +46,18 @@ function defaultRunner(args: string[], input?: string): Promise<CliResult> {
     });
     let stdout = "";
     let stderr = "";
+    let settled = false;
+    let timedOut = false;
     const timeoutMs = isWrite(args) ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS;
+    const finish = (result: CliResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
     const timer = setTimeout(() => {
+      timedOut = true;
       child.kill("SIGKILL");
-      resolve({ status: 124, stdout, stderr: `${stderr}\ncli_timeout`.trim() });
     }, timeoutMs);
     child.stdout.on("data", (chunk) => {
       stdout += String(chunk);
@@ -58,12 +66,17 @@ function defaultRunner(args: string[], input?: string): Promise<CliResult> {
       stderr += String(chunk);
     });
     child.on("error", (err) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       reject(err);
     });
     child.on("close", (status) => {
-      clearTimeout(timer);
-      resolve({ status: status ?? 1, stdout, stderr });
+      if (timedOut) {
+        finish({ status: 124, stdout, stderr: `${stderr}\ncli_timeout`.trim() });
+        return;
+      }
+      finish({ status: status ?? 1, stdout, stderr });
     });
     if (input) child.stdin.end(input);
     else child.stdin.end();

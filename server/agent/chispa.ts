@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import {
   countSettledSales,
+  claimAgentPayment,
   getAgentPayment,
   insertAgentPayment,
   latestOpenProposal,
@@ -217,12 +218,26 @@ async function submitAndConfirm(input: {
   start: () => Promise<{ hash: string; timedOut: boolean }>;
 }): Promise<string> {
   const first = await input.start();
+  if (first.timedOut && !first.hash) throw new Error("payment_unconfirmed");
   if (!first.hash) throw new Error("payment_hash_missing");
   if (!first.timedOut) return first.hash;
   const checked = await confirmBeforeRetry(first.hash);
   if (checked === "SUCCESS") return first.hash;
   if (checked === "FAILED") throw new Error("payment_failed");
   throw new Error(`payment_pending:${first.hash}`);
+}
+
+function definitePreSubmitFailure(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : "";
+  return /simulation failed|not enough allowance|cli_not_allowed|cli_arg_invalid|identity_missing|cli_version_required/i.test(
+    message,
+  );
+}
+
+function releaseClaim(row: StoredAgentPayment) {
+  row.status = "proposed";
+  row.payment_tx_hash = null;
+  updateAgentPayment(row);
 }
 
 function pendingHash(err: unknown): string | null {
@@ -267,17 +282,16 @@ async function payWithAllowance(row: StoredAgentPayment): Promise<string> {
         row.supplier_address,
         "--amount",
         row.amount_units,
-        "--output",
-        "json",
       ]);
       return { hash: hashFromCliOutput(result.stdout, result.stderr), timedOut: false };
     } catch (err) {
       const cli = (err as { cli?: { stdout: string; stderr: string; status?: number } }).cli;
       const message = err instanceof Error ? err.message : "";
       const hash = cli ? hashFromCliOutput(cli.stdout, cli.stderr) : "";
-      if (hash && (cli?.status === 124 || /timeout|expired|pending|cli_timeout/i.test(message + (cli?.stderr || "")))) {
-        return { hash, timedOut: true };
-      }
+      const ambiguous =
+        cli?.status === 124 ||
+        /timeout|expired|pending|cli_timeout|try_again|connection/i.test(message + (cli?.stderr || "") + (cli?.stdout || ""));
+      if (ambiguous) return { hash, timedOut: true };
       throw err;
     }
   };
@@ -371,26 +385,53 @@ export async function payProposal(paymentId: string): Promise<AgentPaymentView> 
     referencePerMxn: row.reference_per_mxn,
   });
 
-  if (row.status === "submitted" && row.payment_tx_hash) {
+  if (row.status === "submitted") {
+    if (!row.payment_tx_hash) throw new Error("payment_pending");
     const checked = await confirmStoredPayment(row);
     if (checked === "SUCCESS") return settlePaid(row, row.payment_tx_hash);
     throw new Error(`payment_pending:${row.payment_tx_hash}`);
   }
 
   if (needsMerchantApproval(row.amount_cents)) {
-    row.unsigned_xdr = await buildLargePayment(row);
+    if (!claimAgentPayment(row.id, "proposed", "awaiting_approval")) {
+      const latest = getAgentPayment(row.id);
+      if (latest?.status === "awaiting_approval") return publicPayment(latest);
+      throw new Error("payment_pending");
+    }
     row.status = "awaiting_approval";
+    try {
+      row.unsigned_xdr = await buildLargePayment(row);
+    } catch (err) {
+      row.status = "proposed";
+      row.unsigned_xdr = null;
+      updateAgentPayment(row);
+      throw err;
+    }
     updateAgentPayment(row);
     return publicPayment(row);
   }
+
+  if (!claimAgentPayment(row.id, "proposed", "submitted")) {
+    const latest = getAgentPayment(row.id);
+    if (latest?.status === "paid") return publicPayment(latest);
+    throw new Error("payment_pending");
+  }
+  row.status = "submitted";
 
   try {
     const hash = await payWithAllowance(row);
     return settlePaid(row, hash);
   } catch (err) {
     const hash = pendingHash(err);
-    if (hash) rememberPending(row, hash);
-    throw err;
+    if (hash) {
+      rememberPending(row, hash);
+      throw err;
+    }
+    if (definitePreSubmitFailure(err)) {
+      releaseClaim(row);
+      throw err;
+    }
+    throw new Error("payment_pending");
   }
 }
 
