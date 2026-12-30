@@ -9,7 +9,8 @@ export type InboundText = {
 
 export type OutboundPart =
   | { type: "text"; text: string }
-  | { type: "image"; url: string; caption: string };
+  | { type: "image"; url: string; caption: string }
+  | { type: "document"; url: string; filename: string; caption: string };
 
 export type OutboundMessage = {
   parts: OutboundPart[];

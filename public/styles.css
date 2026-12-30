@@ -42,7 +42,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 .wrap {
-  width: min(720px, calc(100% - 32px));
+  width: min(880px, calc(100% - 32px));
   margin: 0 auto;
   padding: 24px 0 48px;
 }
@@ -171,7 +171,11 @@ pre {
 
 .composer input { margin-top: 0; }
 
-#receipt { white-space: pre-wrap; }
+#receipt, #hashes, #note, #report, #invoice {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .composer button { margin-top: 0; }
 
@@ -185,7 +189,7 @@ pre {
 .status-bad { color: #fca5a5; }
 
 @media (max-width: 768px) {
-  .wrap { width: min(720px, calc(100% - 24px)); }
+  .wrap { width: min(880px, calc(100% - 24px)); }
   .composer { grid-template-columns: 1fr; }
 }
 

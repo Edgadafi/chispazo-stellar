@@ -19,6 +19,11 @@ import {
 import { openSimulatorSession, pollSimulator, postSimulatorMessage } from "./channels/simulator.js";
 import { payChargeAndNotify } from "./channels/dispatch.js";
 import {
+  handleMerchantInbound,
+  openMerchantPanelSession,
+  pollMerchant,
+} from "./channels/merchant.js";
+import {
   allowedTestSender,
   parseWhatsAppPayload,
   verifyWebhookChallenge,
@@ -26,7 +31,12 @@ import {
   whatsappConfig,
 } from "./channels/whatsapp.js";
 import { handleInboundText } from "./channels/dispatch.js";
+import { isMerchantSender } from "./bots/merchant.js";
+import { confirmInvoice, previewInvoice, publicInvoice, readFiscalProfile, saveFiscalProfile } from "./cfdi.js";
+import { getInvoice } from "./db.js";
 import { openDb } from "./db.js";
+import { ensureReceipt, receiptPdf, verifyReceipt } from "./receipts.js";
+import { parsePeriod, salesCsv, salesReport } from "./reports.js";
 import {
   allocateReceivable,
   attachReceipt,
@@ -35,7 +45,7 @@ import {
   recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
-import { clientKey } from "./limits.js";
+import { clientKey, publicLimits, takeLimit } from "./limits.js";
 import { readPublicCharge } from "./orders.js";
 import { qrPng } from "./qr.js";
 import {
@@ -55,9 +65,12 @@ const STATIC: Record<string, [string, string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/cliente": ["cliente.html", "text/html; charset=utf-8"],
   "/chispa": ["chispa.html", "text/html; charset=utf-8"],
+  "/comercio": ["comercio.html", "text/html; charset=utf-8"],
   "/stellar.js": ["stellar.js", "text/javascript; charset=utf-8"],
   "/cliente.js": ["cliente.js", "text/javascript; charset=utf-8"],
   "/chispa.js": ["chispa.js", "text/javascript; charset=utf-8"],
+  "/comercio.js": ["comercio.js", "text/javascript; charset=utf-8"],
+  "/verificar.js": ["verificar.js", "text/javascript; charset=utf-8"],
   "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/logo.svg": ["logo.svg", "image/svg+xml"],
@@ -136,6 +149,37 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     if (/^\/pagar\/[^/]+$/.test(path)) {
       return serveStatic(res, "pagar.html", "text/html; charset=utf-8");
     }
+    if (/^\/verificar\/[^/]+$/.test(path)) {
+      return serveStatic(res, "verificar.html", "text/html; charset=utf-8");
+    }
+    const verifyPdf = path.match(/^\/api\/verificar\/([^/]+)\.pdf$/);
+    if (verifyPdf) {
+      if (!takeLimit(`verify:${clientKey(req)}`, publicLimits().messagesPerSession)) {
+        return json(res, 429, { error: "rate_limited" });
+      }
+      try {
+        const receiptId = decodeURIComponent(verifyPdf[1]!);
+        if (!/^rx_[0-9a-f]{12}$/.test(receiptId)) return json(res, 404, { error: "receipt_not_found" });
+        const pdf = await receiptPdf(receiptId, requestOrigin(req));
+        res.writeHead(200, {
+          "content-type": "application/pdf",
+          "content-disposition": `inline; filename="${receiptId}.pdf"`,
+          "cache-control": "no-store",
+        });
+        res.end(pdf);
+      } catch {
+        return json(res, 404, { error: "receipt_not_found" });
+      }
+      return;
+    }
+    const verify = path.match(/^\/api\/verificar\/([^/]+)$/);
+    if (verify) {
+      if (!takeLimit(`verify:${clientKey(req)}`, publicLimits().messagesPerSession)) {
+        return json(res, 429, { error: "rate_limited" });
+      }
+      const result = await verifyReceipt(decodeURIComponent(verify[1]!));
+      return result.found ? json(res, 200, result) : json(res, 404, result);
+    }
     const qr = path.match(/^\/api\/pagar\/([^/]+)\/qr\.png$/);
     if (qr) {
       try {
@@ -177,6 +221,64 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       if (path === "/api/chispa/status") return json(res, 200, await agentStatus());
       return json(res, 200, accountingReport());
     }
+    if (
+      path === "/api/comercio/reporte" ||
+      path === "/api/comercio/reporte.csv" ||
+      path === "/api/comercio/fiscal" ||
+      path === "/api/comercio/mensajes"
+    ) {
+      if (!writeAuthorized(req.headers.authorization)) {
+        return json(res, 401, { error: "unauthorized" });
+      }
+      try {
+        if (path === "/api/comercio/fiscal") return json(res, 200, readFiscalProfile());
+        if (path === "/api/comercio/mensajes") {
+          const sessionId = url.searchParams.get("session_id") || "";
+          const after = Number(url.searchParams.get("after") || "0");
+          return json(res, 200, pollMerchant(sessionId, Number.isInteger(after) ? after : 0));
+        }
+        const period = parsePeriod(url.searchParams.get("from"), url.searchParams.get("to"));
+        if (path === "/api/comercio/reporte.csv") {
+          const csv = salesCsv(period);
+          res.writeHead(200, {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": "attachment; filename=reporte-chispa.csv",
+            "cache-control": "no-store",
+          });
+          res.end(csv);
+          return;
+        }
+        return json(res, 200, salesReport(period));
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "report_failed";
+        return json(res, message === "session_not_found" ? 404 : 400, { error: message });
+      }
+    }
+    const merchantPdf = path.match(/^\/api\/comercio\/recibos\/([^/]+)\.pdf$/);
+    if (merchantPdf) {
+      if (!writeAuthorized(req.headers.authorization)) {
+        return json(res, 401, { error: "unauthorized" });
+      }
+      try {
+        const receiptId = decodeURIComponent(merchantPdf[1]!);
+        await ensureReceipt(receiptId);
+        const pdf = await receiptPdf(receiptId, requestOrigin(req));
+        res.writeHead(200, { "content-type": "application/pdf", "cache-control": "no-store" });
+        res.end(pdf);
+      } catch {
+        return json(res, 404, { error: "receipt_not_found" });
+      }
+      return;
+    }
+    const invoiceGet = path.match(/^\/api\/comercio\/facturas\/([^/]+)$/);
+    if (invoiceGet) {
+      if (!writeAuthorized(req.headers.authorization)) {
+        return json(res, 401, { error: "unauthorized" });
+      }
+      const invoice = getInvoice(decodeURIComponent(invoiceGet[1]!));
+      if (!invoice) return json(res, 404, { error: "invoice_not_found" });
+      return json(res, 200, { ...publicInvoice(invoice), xml: invoice.xml });
+    }
     const one = path.match(/^\/api\/stellar\/receivables\/([^/]+)$/);
     if (one) {
       if (!writeAuthorized(req.headers.authorization)) {
@@ -204,6 +306,16 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       }
       const origin = requestOrigin(req);
       for (const message of parseWhatsAppPayload(parsed)) {
+        if (isMerchantSender(message.from)) {
+          await handleMerchantInbound({
+            channel: "whatsapp",
+            peerId: message.from,
+            messageId: message.messageId,
+            text: message.text,
+            publicOrigin: origin,
+          });
+          continue;
+        }
         if (!allowedTestSender(message.from)) continue;
         await handleInboundText({
           channel: "whatsapp",
@@ -321,12 +433,47 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     if (path === "/api/chispa/approve") {
       return json(res, 200, await approvePayment(String(b.payment_id || "")));
     }
+    if (path === "/api/comercio/sesion") {
+      const existing = typeof b.session_id === "string" ? b.session_id : "";
+      return json(res, 200, openMerchantPanelSession(existing || undefined));
+    }
+    if (path === "/api/comercio/mensaje") {
+      const result = await handleMerchantInbound({
+        channel: "simulator",
+        peerId: "web_merchant",
+        messageId: String(b.message_id || ""),
+        text: String(b.text || "").slice(0, 500),
+        publicOrigin: requestOrigin(req),
+      });
+      return json(res, 200, result);
+    }
+    if (path === "/api/comercio/fiscal") {
+      return json(res, 200, saveFiscalProfile({
+        issuer_rfc: typeof b.issuer_rfc === "string" ? b.issuer_rfc : undefined,
+        issuer_name: typeof b.issuer_name === "string" ? b.issuer_name : undefined,
+        issuer_regime: typeof b.issuer_regime === "string" ? b.issuer_regime : undefined,
+        issuer_zip: typeof b.issuer_zip === "string" ? b.issuer_zip : undefined,
+        customer_rfc: typeof b.customer_rfc === "string" ? b.customer_rfc : undefined,
+        customer_name: typeof b.customer_name === "string" ? b.customer_name : undefined,
+        customer_regime: typeof b.customer_regime === "string" ? b.customer_regime : undefined,
+        customer_zip: typeof b.customer_zip === "string" ? b.customer_zip : undefined,
+        uso_cfdi: typeof b.uso_cfdi === "string" ? b.uso_cfdi : undefined,
+      }));
+    }
+    if (path === "/api/comercio/facturar") {
+      return json(res, 200, previewInvoice(String(b.receivable_id || "")));
+    }
+    if (path === "/api/comercio/confirmar") {
+      const issued = await confirmInvoice(String(b.receivable_id || ""));
+      return json(res, 200, publicInvoice(issued));
+    }
     return json(res, 404, { error: "not_found" });
   } catch (err) {
     const message = err instanceof Error ? err.message : "stellar_failed";
     const status =
-      message === "receivable_not_found" || message === "payment_not_found" ? 404
+      message === "receivable_not_found" || message === "payment_not_found" || message === "session_not_found" || message === "invoice_not_found" ? 404
       : message === "unauthorized" ? 401
+      : message === "rate_limited" || message === "relayer_busy" ? 429
       : 409;
     return json(res, status, { error: message });
   }
@@ -349,6 +496,7 @@ export function startServer() {
     console.log(`Chispazo × Stellar en ${scheme}://${host}:${port}`);
     console.log(`Simulador del cliente: ${scheme}://${host}:${port}/cliente`);
     console.log(`Agente ChIspA: ${scheme}://${host}:${port}/chispa`);
+    console.log(`Asistente del comercio: ${scheme}://${host}:${port}/comercio`);
     if (isLoopbackHost(host)) {
       console.log(`Token de escritura: ${auth.token}`);
     }

@@ -125,6 +125,12 @@ export async function sendWhatsApp(to: string, message: OutboundMessage) {
   for (const part of message.parts) {
     if (part.type === "text") {
       await graphSend({ to, type: "text", text: { body: part.text, preview_url: true } });
+    } else if (part.type === "document") {
+      await graphSend({
+        to,
+        type: "document",
+        document: { link: part.url, filename: part.filename, caption: part.caption },
+      });
     } else {
       await graphSend({
         to,

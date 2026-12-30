@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChIspA · Verificar recibo</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="wrap">
+    <nav class="topnav" aria-label="Secciones">
+      <a href="/comercio">Asistente</a>
+      <a href="/cliente">Cliente</a>
+    </nav>
+    <p class="muted">La página recalcula el hash del recibo y lo compara con el contrato. RFC y datos fiscales no aparecen aquí.</p>
+    <h1>Verificar recibo</h1>
+    <section class="card" aria-live="polite">
+      <p id="status" class="muted">Cargando el recibo.</p>
+      <p id="amount" class="amount" hidden></p>
+      <pre id="receipt" hidden></pre>
+      <pre id="hashes" class="muted"></pre>
+      <p id="note" class="muted"></p>
+      <p><a id="pdf" hidden href="#">Descargar PDF</a></p>
+      <p id="expert"></p>
+    </section>
+  </main>
+  <script type="module" src="/verificar.js"></script>
+</body>
+</html>
