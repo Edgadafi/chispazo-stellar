@@ -72,6 +72,7 @@ const STATIC: Record<string, [string, string]> = {
   "/comercio.js": ["comercio.js", "text/javascript; charset=utf-8"],
   "/verificar.js": ["verificar.js", "text/javascript; charset=utf-8"],
   "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],
+  "/panel.js": ["panel.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/logo.svg": ["logo.svg", "image/svg+xml"],
 };
@@ -494,6 +495,7 @@ export function startServer() {
   const scheme = tls ? "https" : "http";
   server.listen(port, host, () => {
     console.log(`Chispazo × Stellar en ${scheme}://${host}:${port}`);
+    console.log(`Panel de demo: ${scheme}://${host}:${port}/`);
     console.log(`Simulador del cliente: ${scheme}://${host}:${port}/cliente`);
     console.log(`Agente ChIspA: ${scheme}://${host}:${port}/chispa`);
     console.log(`Asistente del comercio: ${scheme}://${host}:${port}/comercio`);

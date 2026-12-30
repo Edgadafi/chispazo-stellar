@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.ETHERFUSE_MODE = "testnet_sim";
+process.env.STELLAR_CONTRACT_ID = "";
+process.env.STELLAR_RELAYER_SECRET = "";
+process.env.CHISPAZO_WRITE_TOKEN = "test-write-token-32chars-ok";
+process.env.CHISPAZO_DB_PATH = join(mkdtempSync(join(tmpdir(), "chispazo-panel-")), "panel.sqlite");
+
+const { configureWriteAuth } = await import("../server/auth.js");
+const { openDb, closeDb } = await import("../server/db.js");
+const { handle } = await import("../server/index.js");
+
+openDb(process.env.CHISPAZO_DB_PATH);
+const auth = configureWriteAuth("127.0.0.1");
+
+const server = createServer((req, res) => {
+  handle(req, res).catch(() => {
+    res.writeHead(500);
+    res.end();
+  });
+});
+await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+const address = server.address();
+if (!address || typeof address === "string") throw new Error("listen_failed");
+const base = `http://127.0.0.1:${address.port}`;
+
+const page = await fetch(`${base}/`);
+assert.equal(page.status, 200);
+const html = await page.text();
+assert.match(html, /Panel ChIspA/);
+assert.match(html, /data-view="cliente"/);
+assert.match(html, /data-view="comercio"/);
+assert.match(html, /data-view="chispa"/);
+assert.match(html, /id="write-token"/);
+assert.match(html, /role="tablist"/);
+assert.doesNotMatch(html, new RegExp(auth.token));
+assert.doesNotMatch(html, /chispazo-write-token/);
+
+const panelJs = await fetch(`${base}/panel.js`);
+assert.equal(panelJs.status, 200);
+
+const cliente = await fetch(`${base}/cliente`);
+assert.equal(cliente.status, 200);
+assert.match(await cliente.text(), /Pedido por chat/);
+
+const comercio = await fetch(`${base}/comercio`);
+assert.equal(comercio.status, 200);
+assert.match(await comercio.text(), /Asistente del comercio/);
+
+const chispa = await fetch(`${base}/chispa`);
+assert.equal(chispa.status, 200);
+assert.match(await chispa.text(), /Agente de reabasto/);
+
+server.close();
+closeDb();
+console.log("OK panel");

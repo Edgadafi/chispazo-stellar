@@ -3,44 +3,110 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Chispazo · Cuentas por cobrar en Stellar Testnet</title>
+  <title>ChIspA · Panel de demo</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <main class="wrap">
-    <nav class="topnav" aria-label="Secciones">
-      <a href="/" aria-current="page">Cuentas</a>
-      <a href="/comercio">Asistente</a>
-      <a href="/cliente">Cliente</a>
-      <a href="/chispa">ChIspA</a>
-    </nav>
-    <p class="muted">Demo de hackathon. El pagador no usa wallet ni paga gas.</p>
-    <h1>Cuenta por cobrar en MXN</h1>
-    <p>Emite la venta, simula el pago del banco y separa la reserva fiscal estimada de la tesorería. El registro en Stellar Testnet aparece cuando el contrato está desplegado y el relayer confirma cada llamada.</p>
+  <main class="wrap panel">
+    <p class="muted">Demo de hackathon en Stellar Testnet. El pagador no usa wallet ni paga gas. WhatsApp, el pago bancario y el CFDI de prueba pueden correr en modo demo.</p>
+    <h1>Panel ChIspA</h1>
+    <p>Un solo panel con las tres vistas: el cliente pide y paga, el comercio ve recibos y reportes, y ChIspA propone el reabasto.</p>
 
     <section class="card">
       <label for="write-token">Token de escritura</label>
       <input id="write-token" type="password" autocomplete="off" />
-      <label for="merchant">Referencia del local</label>
-      <input id="merchant" value="local_demo" />
-      <label for="amount">Monto en pesos</label>
-      <input id="amount" inputmode="decimal" value="100.00" />
-      <button type="button" id="issue">Emitir cuenta por cobrar</button>
+      <p class="muted">El comercio y ChIspA usan este token. En loopback el servidor lo imprime al arrancar. No se muestra en esta página.</p>
     </section>
 
-    <section class="card">
-      <label for="payref">Referencia del pago bancario</label>
-      <input id="payref" value="pay_demo_001" />
-      <button type="button" id="pay">Simular pago del banco</button>
-      <button type="button" id="alloc">Asignar tesorería</button>
+    <div class="tabs" role="tablist" aria-label="Vistas de la demo">
+      <button type="button" class="tab" role="tab" id="tab-cliente" aria-controls="view-cliente" aria-selected="true" data-view="cliente">Cliente</button>
+      <button type="button" class="tab" role="tab" id="tab-comercio" aria-controls="view-comercio" aria-selected="false" tabindex="-1" data-view="comercio">Comercio</button>
+      <button type="button" class="tab" role="tab" id="tab-chispa" aria-controls="view-chispa" aria-selected="false" tabindex="-1" data-view="chispa">ChIspA</button>
+    </div>
+
+    <section class="view chat" role="tabpanel" id="view-cliente" data-view="cliente" aria-labelledby="tab-cliente">
+      <p class="muted">Simulador de WhatsApp. El total lo calcula el servidor. El QR abre `/pagar/:id`.</p>
+      <h2>Pedido por chat</h2>
+      <div data-field="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <form data-field="composer" class="composer">
+        <label class="muted" for="cliente-text">Mensaje</label>
+        <input id="cliente-text" data-field="text" name="text" autocomplete="off" placeholder="Escribe menú, 1, carrito o pagar" />
+        <button type="submit">Enviar</button>
+      </form>
     </section>
 
-    <section class="card" aria-live="polite">
-      <p id="status" class="muted">Todavía no hay una cuenta por cobrar.</p>
-      <pre id="detail" hidden></pre>
-      <p id="expert"></p>
+    <section class="view" role="tabpanel" id="view-comercio" data-view="comercio" aria-labelledby="tab-comercio" hidden>
+      <p class="muted">Recibos verificables, CFDI de prueba y reportes. RFC y datos fiscales no van a Stellar.</p>
+      <h2>Asistente del comercio</h2>
+
+      <section class="card">
+        <h2>Chat del comercio</h2>
+        <p class="muted">Escribe ayuda, ventas, reporte, csv, recibo rx_..., facturar rx_... o confirmar.</p>
+        <div data-field="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
+        <form data-field="composer" class="composer">
+          <label class="muted" for="comercio-text">Mensaje</label>
+          <input id="comercio-text" data-field="text" name="text" autocomplete="off" placeholder="Escribe ayuda" />
+          <button type="submit">Enviar</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Reportes</h2>
+        <label for="from">Desde</label>
+        <input id="from" data-field="from" type="date" />
+        <label for="to">Hasta</label>
+        <input id="to" data-field="to" type="date" />
+        <button type="button" data-field="load-report">Ver reporte</button>
+        <button type="button" data-field="download-csv" class="btn-secondary">Exportar CSV</button>
+        <pre data-field="report" class="muted">Todavía no hay un reporte.</pre>
+      </section>
+
+      <section class="card">
+        <h2>CFDI 4.0 de prueba</h2>
+        <p class="muted">El modo demo genera un XML sin validez fiscal. Cada venta se factura una sola vez.</p>
+        <label for="issuer-rfc">RFC del emisor</label>
+        <input id="issuer-rfc" data-field="issuer-rfc" autocomplete="off" />
+        <label for="customer-rfc">RFC del receptor</label>
+        <input id="customer-rfc" data-field="customer-rfc" autocomplete="off" />
+        <label for="invoice-id">Cuenta por cobrar</label>
+        <input id="invoice-id" data-field="invoice-id" autocomplete="off" placeholder="rx_..." />
+        <button type="button" data-field="save-fiscal" class="btn-secondary">Guardar datos fiscales</button>
+        <button type="button" data-field="preview-invoice">Preparar CFDI</button>
+        <button type="button" data-field="confirm-invoice">Confirmar emisión</button>
+        <pre data-field="invoice" class="muted">Todavía no hay un CFDI.</pre>
+      </section>
+    </section>
+
+    <section class="view" role="tabpanel" id="view-chispa" data-view="chispa" aria-labelledby="tab-chispa" hidden>
+      <p class="muted">La tesorería conserva los fondos y ChIspA gasta con un allowance que vence.</p>
+      <h2>Agente de reabasto</h2>
+      <p>Después de varias ventas, ChIspA propone pagar insumos a un proveedor de prueba. Un pago grande espera la aprobación del comercio.</p>
+
+      <section class="card">
+        <button type="button" data-field="refresh">Actualizar estado</button>
+        <button type="button" data-field="allowance" class="btn-secondary">Otorgar allowance a chispa</button>
+      </section>
+
+      <section class="card" aria-live="polite">
+        <p data-field="status" class="muted">Cargando estado del agente.</p>
+        <pre data-field="detail" hidden></pre>
+      </section>
+
+      <section class="card">
+        <button type="button" data-field="propose">Proponer reabasto</button>
+        <button type="button" data-field="pay">Pagar proveedor</button>
+        <button type="button" data-field="approve" class="btn-secondary">Aprobar pago grande</button>
+      </section>
+
+      <section class="card">
+        <h2>Reporte contable</h2>
+        <pre data-field="report" class="muted">Todavía no hay gastos del agente.</pre>
+      </section>
     </section>
   </main>
-  <script type="module" src="/stellar.js"></script>
+  <script type="module" src="/panel.js"></script>
+  <script type="module" src="/cliente.js"></script>
+  <script type="module" src="/comercio.js"></script>
+  <script type="module" src="/chispa.js"></script>
 </body>
 </html>

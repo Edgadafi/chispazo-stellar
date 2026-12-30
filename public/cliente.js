@@ -1,6 +1,11 @@
-const thread = document.getElementById("thread");
-const form = document.getElementById("composer");
-const input = document.getElementById("text");
+const view = document.querySelector("[data-view='cliente']") || document;
+function field(name) {
+  return view.querySelector(`[data-field="${name}"]`) || document.getElementById(name);
+}
+
+const thread = field("thread");
+const form = field("composer");
+const input = field("text");
 let sessionId = sessionStorage.getItem("chispa_session") || "";
 let after = 0;
 let seen = new Set();
