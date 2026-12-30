@@ -98,8 +98,57 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       tx_hash TEXT,
       stellar_expert_url TEXT
     );
+    CREATE TABLE IF NOT EXISTS customer_sessions (
+      id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL,
+      peer_id TEXT NOT NULL,
+      state_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      client_key TEXT,
+      UNIQUE(channel, peer_id)
+    );
+    CREATE TABLE IF NOT EXISTS customer_orders (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      receivable_id TEXT NOT NULL UNIQUE,
+      pay_token_hash TEXT NOT NULL,
+      items_json TEXT NOT NULL,
+      total_cents INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      paid_at TEXT,
+      notified_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS inbound_messages (
+      message_id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL,
+      received_at TEXT NOT NULL,
+      session_id TEXT,
+      client_key TEXT
+    );
+    CREATE TABLE IF NOT EXISTS channel_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
+  ensurePublicColumns(db);
   return db;
+}
+
+function columnNames(conn: DatabaseSync, table: string): Set<string> {
+  const cols = conn.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  return new Set(cols.map((col) => col.name));
+}
+
+function ensurePublicColumns(conn: DatabaseSync) {
+  const inbound = columnNames(conn, "inbound_messages");
+  if (!inbound.has("session_id")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN session_id TEXT");
+  if (!inbound.has("client_key")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN client_key TEXT");
+  const sessions = columnNames(conn, "customer_sessions");
+  if (!sessions.has("client_key")) conn.exec("ALTER TABLE customer_sessions ADD COLUMN client_key TEXT");
 }
 
 export function closeDb() {
@@ -299,4 +348,201 @@ export function updateAgentSpendTx(input: {
       `UPDATE agent_spends SET tx_hash = ?, stellar_expert_url = ? WHERE spend_hash = ?`,
     )
     .run(input.txHash, input.expertUrl, input.spendHash);
+}
+
+export type CustomerSession = {
+  id: string;
+  channel: string;
+  peer_id: string;
+  state_json: string;
+  updated_at: string;
+  client_key: string | null;
+};
+
+export type CustomerOrder = {
+  id: string;
+  session_id: string;
+  receivable_id: string;
+  pay_token_hash: string;
+  items_json: string;
+  total_cents: number;
+  status: "open" | "paid" | "expired";
+  expires_at: string;
+  created_at: string;
+  paid_at: string | null;
+  notified_at: string | null;
+};
+
+export function getCustomerSession(channel: string, peerId: string): CustomerSession | null {
+  const row = openDb()
+    .prepare("SELECT * FROM customer_sessions WHERE channel = ? AND peer_id = ?")
+    .get(channel, peerId) as CustomerSession | undefined;
+  return row ?? null;
+}
+
+export function getCustomerSessionById(id: string): CustomerSession | null {
+  const row = openDb().prepare("SELECT * FROM customer_sessions WHERE id = ?").get(id) as
+    | CustomerSession
+    | undefined;
+  return row ?? null;
+}
+
+export function upsertCustomerSession(row: CustomerSession) {
+  openDb()
+    .prepare(
+      `INSERT INTO customer_sessions (id, channel, peer_id, state_json, updated_at, client_key)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(channel, peer_id) DO UPDATE SET
+         state_json = excluded.state_json,
+         updated_at = excluded.updated_at,
+         client_key = COALESCE(customer_sessions.client_key, excluded.client_key)`,
+    )
+    .run(row.id, row.channel, row.peer_id, row.state_json, row.updated_at, row.client_key);
+}
+
+export function insertCustomerOrder(row: CustomerOrder) {
+  openDb()
+    .prepare(
+      `INSERT INTO customer_orders (
+        id, session_id, receivable_id, pay_token_hash, items_json, total_cents,
+        status, expires_at, created_at, paid_at, notified_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      row.id,
+      row.session_id,
+      row.receivable_id,
+      row.pay_token_hash,
+      row.items_json,
+      row.total_cents,
+      row.status,
+      row.expires_at,
+      row.created_at,
+      row.paid_at,
+      row.notified_at,
+    );
+}
+
+export function getCustomerOrder(id: string): CustomerOrder | null {
+  const row = openDb().prepare("SELECT * FROM customer_orders WHERE id = ?").get(id) as
+    | CustomerOrder
+    | undefined;
+  return row ?? null;
+}
+
+export function getCustomerOrderByReceivable(receivableId: string): CustomerOrder | null {
+  const row = openDb()
+    .prepare("SELECT * FROM customer_orders WHERE receivable_id = ?")
+    .get(receivableId) as CustomerOrder | undefined;
+  return row ?? null;
+}
+
+export function updateCustomerOrder(row: CustomerOrder) {
+  openDb()
+    .prepare(
+      `UPDATE customer_orders SET status = ?, paid_at = ?, notified_at = ? WHERE id = ?`,
+    )
+    .run(row.status, row.paid_at, row.notified_at, row.id);
+}
+
+export function inboundMessageSeen(messageId: string): boolean {
+  const row = openDb().prepare("SELECT message_id FROM inbound_messages WHERE message_id = ?").get(messageId) as
+    | { message_id: string }
+    | undefined;
+  return Boolean(row);
+}
+
+export function rememberInboundMessage(
+  messageId: string,
+  channel: string,
+  sessionId: string,
+  clientKey: string | null,
+): boolean {
+  const result = openDb()
+    .prepare(
+      `INSERT OR IGNORE INTO inbound_messages (message_id, channel, received_at, session_id, client_key)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(messageId, channel, new Date().toISOString(), sessionId, clientKey);
+  return Number(result.changes) > 0;
+}
+
+export function insertOutbox(sessionId: string, payloadJson: string) {
+  openDb()
+    .prepare(
+      `INSERT INTO channel_outbox (session_id, payload_json, created_at) VALUES (?, ?, ?)`,
+    )
+    .run(sessionId, payloadJson, new Date().toISOString());
+}
+
+export function listOutbox(sessionId: string, afterId: number): Array<{ id: number; payload_json: string }> {
+  return openDb()
+    .prepare(
+      `SELECT id, payload_json FROM channel_outbox WHERE session_id = ? AND id > ? ORDER BY id ASC`,
+    )
+    .all(sessionId, afterId) as Array<{ id: number; payload_json: string }>;
+}
+
+export function prunePublicCustomerData(cutoffIso: string, nowIso = new Date().toISOString()) {
+  const db = openDb();
+  db.prepare(
+    `UPDATE customer_orders SET status = 'expired' WHERE status = 'open' AND expires_at <= ?`,
+  ).run(nowIso);
+  db.prepare("DELETE FROM inbound_messages WHERE received_at < ?").run(cutoffIso);
+  db.prepare("DELETE FROM channel_outbox WHERE created_at < ?").run(cutoffIso);
+  db.prepare(
+    `DELETE FROM customer_sessions
+     WHERE updated_at < ?
+       AND id NOT IN (
+         SELECT session_id FROM customer_orders
+         WHERE status = 'open' AND expires_at > ?
+       )`,
+  ).run(cutoffIso, nowIso);
+}
+
+export function countCustomerSessions(): number {
+  const row = openDb().prepare("SELECT COUNT(*) AS n FROM customer_sessions").get() as { n: number };
+  return Number(row.n);
+}
+
+export function countCustomerSessionsForClient(clientKey: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM customer_sessions WHERE client_key = ?")
+    .get(clientKey) as { n: number };
+  return Number(row.n);
+}
+
+export function countInboundMessages(): number {
+  const row = openDb().prepare("SELECT COUNT(*) AS n FROM inbound_messages").get() as { n: number };
+  return Number(row.n);
+}
+
+export function countInboundForSession(sessionId: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM inbound_messages WHERE session_id = ?")
+    .get(sessionId) as { n: number };
+  return Number(row.n);
+}
+
+export function countInboundForClient(clientKey: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM inbound_messages WHERE client_key = ?")
+    .get(clientKey) as { n: number };
+  return Number(row.n);
+}
+
+export function countOutbox(sessionId: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM channel_outbox WHERE session_id = ?")
+    .get(sessionId) as { n: number };
+  return Number(row.n);
+}
+
+export function getOpenOrderForSession(sessionId: string): CustomerOrder | null {
+  const row = openDb()
+    .prepare(
+      `SELECT * FROM customer_orders WHERE session_id = ? AND status = 'open' ORDER BY created_at DESC LIMIT 1`,
+    )
+    .get(sessionId) as CustomerOrder | undefined;
+  return row ?? null;
 }

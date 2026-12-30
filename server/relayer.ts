@@ -17,6 +17,25 @@ const PENDING_TX_KEY = "pending_tx_hash";
 const HASH_RE = /^[0-9a-f]{64}$/i;
 
 let queue: Promise<unknown> = Promise.resolve();
+let queueDepth = 0;
+let publicInFlight = 0;
+
+export function relayerQueueDepth(): number {
+  return queueDepth;
+}
+
+export function publicRelayerBusy(max = 2): boolean {
+  return publicInFlight >= max || queueDepth >= max + 2;
+}
+
+export function beginPublicRelayerJob(max = 2) {
+  if (publicRelayerBusy(max)) throw new Error("relayer_busy");
+  publicInFlight += 1;
+}
+
+export function endPublicRelayerJob() {
+  publicInFlight = Math.max(0, publicInFlight - 1);
+}
 
 export function chainConfigured(): boolean {
   const contractId = process.env.STELLAR_CONTRACT_ID?.trim() || "";
@@ -33,10 +52,15 @@ export function expertContractUrl(contractId: string): string {
 }
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {
+  queueDepth += 1;
   const run = queue.then(work, work);
   queue = run.then(
-    () => undefined,
-    () => undefined,
+    () => {
+      queueDepth = Math.max(0, queueDepth - 1);
+    },
+    () => {
+      queueDepth = Math.max(0, queueDepth - 1);
+    },
   );
   return run;
 }

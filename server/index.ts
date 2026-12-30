@@ -1,6 +1,6 @@
 /**
- * Servidor local de la demo. Sirve la pantalla y el simulador bancario.
- * Las escrituras piden un token. HOST público exige token y TLS.
+ * Servidor local de la demo. Sirve la pantalla, el bot de cobro y el simulador.
+ * Las escrituras de /api/stellar piden un token. HOST público exige token y TLS.
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -16,6 +16,16 @@ import {
   loadTlsOptions,
   writeAuthorized,
 } from "./auth.js";
+import { openSimulatorSession, pollSimulator, postSimulatorMessage } from "./channels/simulator.js";
+import { payChargeAndNotify } from "./channels/dispatch.js";
+import {
+  allowedTestSender,
+  parseWhatsAppPayload,
+  verifyWebhookChallenge,
+  verifyWebhookSignature,
+  whatsappConfig,
+} from "./channels/whatsapp.js";
+import { handleInboundText } from "./channels/dispatch.js";
 import { openDb } from "./db.js";
 import {
   allocateReceivable,
@@ -25,13 +35,21 @@ import {
   recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
+import { clientKey } from "./limits.js";
+import { readPublicCharge } from "./orders.js";
+import { qrPng } from "./qr.js";
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const MAX_BODY = 16_384;
+const MAX_WEBHOOK_BODY = 262_144;
 
 const STATIC: Record<string, [string, string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
+  "/cliente": ["cliente.html", "text/html; charset=utf-8"],
   "/stellar.js": ["stellar.js", "text/javascript; charset=utf-8"],
+  "/cliente.js": ["cliente.js", "text/javascript; charset=utf-8"],
+  "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],
+  "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/logo.svg": ["logo.svg", "image/svg+xml"],
 };
 
@@ -40,18 +58,51 @@ function json(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  let raw = "";
+function text(res: ServerResponse, status: number, body: string, type = "text/plain; charset=utf-8") {
+  res.writeHead(status, { "content-type": type });
+  res.end(body);
+}
+
+async function readRaw(req: IncomingMessage, max = MAX_BODY): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
   for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > MAX_BODY) throw new Error("body_too_large");
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buf.length;
+    if (size > max) throw new Error("body_too_large");
+    chunks.push(buf);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const raw = await readRaw(req);
   try {
-    const parsed = JSON.parse(raw || "{}");
+    const parsed = JSON.parse(raw.toString("utf8") || "{}");
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     throw new Error("invalid_json");
   }
+}
+
+function requestOrigin(req: IncomingMessage): string {
+  const configured = process.env.CHISPAZO_PUBLIC_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  const host = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
+  const proto = process.env.CHISPAZO_TLS_CERT ? "https" : "http";
+  return `${proto}://${host || "127.0.0.1"}`;
+}
+
+function payTokenFrom(url: URL, body?: Record<string, unknown>): string {
+  const fromQuery = url.searchParams.get("t") || "";
+  const fromBody = body && typeof body.t === "string" ? body.t : "";
+  return (fromQuery || fromBody).trim();
+}
+
+async function serveStatic(res: ServerResponse, file: string, type: string) {
+  const data = await readFile(join(PUBLIC_DIR, file));
+  res.writeHead(200, { "content-type": type });
+  res.end(data);
 }
 
 export async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -59,17 +110,56 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, 403, { error: "host_forbidden" });
   }
 
-  const path = new URL(req.url || "/", "http://localhost").pathname;
+  const url = new URL(req.url || "/", "http://localhost");
+  const path = url.pathname;
 
   if (req.method === "GET") {
     const asset = STATIC[path];
-    if (asset) {
-      const file = await readFile(join(PUBLIC_DIR, asset[0]));
-      res.writeHead(200, { "content-type": asset[1] });
-      res.end(file);
+    if (asset) return serveStatic(res, asset[0], asset[1]);
+    if (path === "/health") {
+      return json(res, 200, {
+        ok: true,
+        service: "chispazo-stellar",
+        whatsapp: whatsappConfig().mode,
+      });
+    }
+    if (/^\/pagar\/[^/]+$/.test(path)) {
+      return serveStatic(res, "pagar.html", "text/html; charset=utf-8");
+    }
+    const qr = path.match(/^\/api\/pagar\/([^/]+)\/qr\.png$/);
+    if (qr) {
+      try {
+        const charge = readPublicCharge(decodeURIComponent(qr[1]!), payTokenFrom(url));
+        const png = await qrPng(`${requestOrigin(req)}/pagar/${charge.receivable_id}?t=${payTokenFrom(url)}`);
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+        res.end(png);
+      } catch {
+        return json(res, 404, { error: "charge_not_found" });
+      }
       return;
     }
-    if (path === "/health") return json(res, 200, { ok: true, service: "chispazo-stellar" });
+    const charge = path.match(/^\/api\/pagar\/([^/]+)$/);
+    if (charge) {
+      try {
+        return json(res, 200, readPublicCharge(decodeURIComponent(charge[1]!), payTokenFrom(url)));
+      } catch {
+        return json(res, 404, { error: "charge_not_found" });
+      }
+    }
+    if (path === "/api/cliente/mensajes") {
+      try {
+        const sessionId = url.searchParams.get("session_id") || "";
+        const after = Number(url.searchParams.get("after") || "0");
+        return json(res, 200, pollSimulator(sessionId, Number.isInteger(after) ? after : 0));
+      } catch {
+        return json(res, 404, { error: "session_not_found" });
+      }
+    }
+    if (path === "/webhooks/whatsapp") {
+      const challenge = verifyWebhookChallenge(url.searchParams);
+      if (!challenge) return json(res, 403, { error: "webhook_verify_failed" });
+      return text(res, 200, challenge);
+    }
     const one = path.match(/^\/api\/stellar\/receivables\/([^/]+)$/);
     if (one) {
       if (!writeAuthorized(req.headers.authorization)) {
@@ -82,9 +172,87 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (req.method !== "POST") return json(res, 405, { error: "method_not_allowed" });
+
+  if (path === "/webhooks/whatsapp") {
+    try {
+      const raw = await readRaw(req, MAX_WEBHOOK_BODY);
+      if (!verifyWebhookSignature(raw, req.headers["x-hub-signature-256"])) {
+        return json(res, 401, { error: "invalid_signature" });
+      }
+      let parsed: unknown = {};
+      try {
+        parsed = JSON.parse(raw.toString("utf8") || "{}");
+      } catch {
+        return json(res, 400, { error: "invalid_json" });
+      }
+      const origin = requestOrigin(req);
+      for (const message of parseWhatsAppPayload(parsed)) {
+        if (!allowedTestSender(message.from)) continue;
+        await handleInboundText({
+          channel: "whatsapp",
+          peerId: message.from,
+          messageId: message.messageId,
+          text: message.text,
+          publicOrigin: origin,
+        });
+      }
+      return json(res, 200, { ok: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "webhook_failed";
+      const status =
+        message === "body_too_large" ? 413
+        : message === "rate_limited" || message === "relayer_busy" ? 429
+        : 400;
+      return json(res, status, { error: message });
+    }
+  }
+
   if (crossSiteBlocked(req.headers)) {
     return json(res, 403, { error: "cross_site_forbidden" });
   }
+
+  const publicPay = path.match(/^\/api\/pagar\/([^/]+)\/simular$/);
+  if (publicPay) {
+    try {
+      const body = await readBody(req);
+      const charge = await payChargeAndNotify(decodeURIComponent(publicPay[1]!), payTokenFrom(url, body));
+      return json(res, 200, charge);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "pay_failed";
+      const status =
+        message === "charge_not_found" ? 404
+        : message === "charge_expired" ? 410
+        : message === "rate_limited" || message === "relayer_busy" ? 429
+        : 409;
+      return json(res, status, { error: message });
+    }
+  }
+
+  if (path === "/api/cliente/sesion" || path === "/api/cliente/mensaje") {
+    try {
+      const body = await readBody(req);
+      if (path === "/api/cliente/sesion") {
+        const existing = typeof body.session_id === "string" ? body.session_id : "";
+        return json(res, 200, openSimulatorSession(existing || undefined, clientKey(req)));
+      }
+      const result = await postSimulatorMessage({
+        sessionId: String(body.session_id || ""),
+        messageId: String(body.message_id || ""),
+        text: String(body.text || "").slice(0, 500),
+        publicOrigin: requestOrigin(req),
+        clientKey: clientKey(req),
+      });
+      return json(res, 200, result);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "simulator_failed";
+      const status =
+        message === "session_not_found" ? 404
+        : message === "rate_limited" || message === "relayer_busy" ? 429
+        : 400;
+      return json(res, status, { error: message });
+    }
+  }
+
   if (!writeAuthorized(req.headers.authorization)) {
     return json(res, 401, { error: "unauthorized" });
   }
@@ -143,6 +311,7 @@ export function startServer() {
   const scheme = tls ? "https" : "http";
   server.listen(port, host, () => {
     console.log(`Chispazo × Stellar en ${scheme}://${host}:${port}`);
+    console.log(`Simulador del cliente: ${scheme}://${host}:${port}/cliente`);
     if (isLoopbackHost(host)) {
       console.log(`Token de escritura: ${auth.token}`);
     }
