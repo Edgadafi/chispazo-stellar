@@ -11,7 +11,14 @@ import {
   type PublicCharge,
 } from "../orders.js";
 import { publicLimits, takeLimit } from "../limits.js";
-import { claimInbound, enqueueOutbound, loadOrCreateSession, readState, saveState } from "./store.js";
+import {
+  claimInbound,
+  enqueueOutbound,
+  inboundAlreadyClaimed,
+  loadOrCreateSession,
+  readState,
+  saveState,
+} from "./store.js";
 import type { ChannelName, InboundText, OutboundMessage } from "./types.js";
 import { sendWhatsApp } from "./whatsapp.js";
 
@@ -27,13 +34,16 @@ export async function handleInboundText(input: InboundText & { publicOrigin: str
   sessionId: string;
   replies: OutboundMessage | null;
 }> {
-  if (!claimInbound(input.messageId, input.channel)) {
+  if (inboundAlreadyClaimed(input.messageId, input.channel)) {
     const session = loadOrCreateSession(input.channel, input.peerId);
     return { duplicate: true, sessionId: session.id, replies: null };
   }
   const session = loadOrCreateSession(input.channel, input.peerId);
   if (!takeLimit(`msg:${session.id}`, publicLimits().messagesPerSession)) {
     throw new Error("rate_limited");
+  }
+  if (!claimInbound(input.messageId, input.channel)) {
+    return { duplicate: true, sessionId: session.id, replies: null };
   }
   const turn = await handleCustomerTurn({
     sessionId: session.id,

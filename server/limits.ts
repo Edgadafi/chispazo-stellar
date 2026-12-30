@@ -28,7 +28,12 @@ export function publicLimits() {
     maxSessions: envInt("CHISPAZO_MAX_SESSIONS", 200),
     maxInbound: envInt("CHISPAZO_MAX_INBOUND", 5000),
     maxOutboxPerSession: envInt("CHISPAZO_MAX_OUTBOX", 200),
+    retentionMs: envInt("CHISPAZO_PUBLIC_RETENTION_MS", 24 * 60 * 60 * 1000),
   };
+}
+
+export function retentionCutoff(now = Date.now()): string {
+  return new Date(now - publicLimits().retentionMs).toISOString();
 }
 
 export function takeLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {

@@ -68,5 +68,6 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `CHISPAZO_PUBLIC_RELAYER_MAX` | Escrituras públicas simultáneas en la cola del relayer |
 | `CHISPAZO_AI_TIMEOUT_MS` | Tiempo máximo de una llamada al modelo |
 | `CHISPAZO_AI_SESSION_LIMIT` | Llamadas al modelo por sesión en la ventana |
+| `CHISPAZO_PUBLIC_RETENTION_MS` | Tiempo que se conservan sesiones inactivas, ids de mensaje y bandeja. Vacío = 86400000 |
 
 Explorador: [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).

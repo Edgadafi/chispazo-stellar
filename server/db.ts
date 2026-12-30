@@ -458,6 +458,17 @@ export function listOutbox(sessionId: string, afterId: number): Array<{ id: numb
     .all(sessionId, afterId) as Array<{ id: number; payload_json: string }>;
 }
 
+export function prunePublicCustomerData(cutoffIso: string) {
+  const db = openDb();
+  db.prepare("DELETE FROM inbound_messages WHERE received_at < ?").run(cutoffIso);
+  db.prepare("DELETE FROM channel_outbox WHERE created_at < ?").run(cutoffIso);
+  db.prepare(
+    `DELETE FROM customer_sessions
+     WHERE updated_at < ?
+       AND id NOT IN (SELECT session_id FROM customer_orders WHERE status = 'open')`,
+  ).run(cutoffIso);
+}
+
 export function countCustomerSessions(): number {
   const row = openDb().prepare("SELECT COUNT(*) AS n FROM customer_sessions").get() as { n: number };
   return Number(row.n);
