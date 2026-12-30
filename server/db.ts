@@ -31,7 +31,7 @@ export type StoredReceivable = {
   settled_at: string | null;
   receipt_hash: string | null;
   audit_hash: string;
-  chain_status: "local_only" | "submitted";
+  chain_status: "local_only" | "pending" | "submitted";
   chain_note: string;
 };
 
@@ -108,6 +108,26 @@ export function closeDb() {
     db = null;
     dbPath = "";
   }
+}
+
+export function getMeta(key: string): string | null {
+  const row = openDb().prepare("SELECT value FROM meta WHERE key = ?").get(key) as
+    | { value: string }
+    | undefined;
+  return row?.value ?? null;
+}
+
+export function setMeta(key: string, value: string) {
+  openDb()
+    .prepare(
+      `INSERT INTO meta (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    )
+    .run(key, value);
+}
+
+export function deleteMeta(key: string) {
+  openDb().prepare("DELETE FROM meta WHERE key = ?").run(key);
 }
 
 export function hashSalt(): Buffer {
@@ -231,6 +251,22 @@ export function operationsFor(receivableId: string): ChainOp[] {
     .all(receivableId) as ChainOp[];
 }
 
+export type StoredAgentSpend = {
+  spend_hash: string;
+  payee_hash: string;
+  amount_cents: number;
+  recorded_at: string;
+  tx_hash: string | null;
+  stellar_expert_url: string | null;
+};
+
+export function getAgentSpend(spendHash: string): StoredAgentSpend | null {
+  const row = openDb().prepare("SELECT * FROM agent_spends WHERE spend_hash = ?").get(spendHash) as
+    | StoredAgentSpend
+    | undefined;
+  return row ?? null;
+}
+
 export function insertAgentSpend(input: {
   spendHash: string;
   payeeHash: string;
@@ -251,4 +287,16 @@ export function insertAgentSpend(input: {
       input.txHash,
       input.expertUrl,
     );
+}
+
+export function updateAgentSpendTx(input: {
+  spendHash: string;
+  txHash: string | null;
+  expertUrl: string | null;
+}) {
+  openDb()
+    .prepare(
+      `UPDATE agent_spends SET tx_hash = ?, stellar_expert_url = ? WHERE spend_hash = ?`,
+    )
+    .run(input.txHash, input.expertUrl, input.spendHash);
 }

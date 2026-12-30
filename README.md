@@ -25,7 +25,7 @@ npm run setup:testnet
 npm start
 ```
 
-`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. El servidor escucha solo en tu máquina porque el simulador no tiene autenticación.
+`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. Las escrituras de `/api/stellar/*` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback la página local recibe ese token. Si `HOST` no es loopback, el token de entorno es obligatorio.
 
 Detalle de arquitectura, límites y pendientes: [`docs/orbit-stellar-mvp.md`](docs/orbit-stellar-mvp.md).
 
@@ -39,6 +39,7 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `STELLAR_RPC_URL` | RPC de Stellar Testnet |
 | `STELLAR_CONTRACT_ID` | Contract id, cuando exista |
 | `STELLAR_RELAYER_SECRET` | Secreto del relayer, solo en el servidor |
+| `CHISPAZO_WRITE_TOKEN` | Token de las escrituras HTTP. Obligatorio fuera de loopback |
 | `CHISPAZO_DB_PATH` | Ruta de SQLite. Vacío = `data/chispazo.sqlite` |
 | `STELLAR_QUOTE_URL` | Feed opcional de cotización |
 | `ETHERFUSE_MODE` | `testnet_sim` o `live` |

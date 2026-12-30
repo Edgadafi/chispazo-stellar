@@ -2,8 +2,10 @@
  * Crea la identidad del relayer, la fondea con Friendbot y despliega el contrato
  * en Stellar Testnet. No imprime secretos.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
 
 const IDENTITY = "chispa-relayer";
@@ -20,8 +22,8 @@ function run(command: string, args: string[], inherit = true): string {
   return (result.stdout || "").trim();
 }
 
-function upsertEnv(values: Record<string, string>) {
-  const current = existsSync(".env") ? readFileSync(".env", "utf8") : "";
+export function upsertEnv(values: Record<string, string>, path = ".env") {
+  const current = existsSync(path) ? readFileSync(path, "utf8") : "";
   const lines = current ? current.split(/\r?\n/) : [];
   const seen = new Set<string>();
   const next = lines.map((line) => {
@@ -35,7 +37,10 @@ function upsertEnv(values: Record<string, string>) {
   for (const [key, value] of Object.entries(values)) {
     if (!seen.has(key)) next.push(`${key}=${value}`);
   }
-  writeFileSync(".env", next.filter((line, i, arr) => !(line === "" && i === arr.length - 1)).join("\n") + "\n");
+  writeFileSync(path, next.filter((line, i, arr) => !(line === "" && i === arr.length - 1)).join("\n") + "\n", {
+    mode: 0o600,
+  });
+  chmodSync(path, 0o600);
 }
 
 async function fund(address: string) {
@@ -104,7 +109,10 @@ async function main() {
   console.log("El secreto del relayer quedó en .env y no se imprime.");
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
-});
+const entry = process.argv[1] ? resolve(process.argv[1]) : "";
+if (entry === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
+}

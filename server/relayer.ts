@@ -4,7 +4,7 @@
  * Si un envío queda sin confirmación, se consulta el hash antes de reintentar.
  */
 import { contract, Keypair, Networks, rpc } from "@stellar/stellar-sdk";
-import { insertOperation } from "./db.js";
+import { deleteMeta, getMeta, insertOperation, setMeta } from "./db.js";
 
 export type RelayerResult = {
   hash: string;
@@ -13,6 +13,8 @@ export type RelayerResult = {
 };
 
 const TESTNET_RPC = "https://soroban-testnet.stellar.org";
+const PENDING_TX_KEY = "pending_tx_hash";
+const HASH_RE = /^[0-9a-f]{64}$/i;
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -49,6 +51,20 @@ function networkPassphrase(): string {
   return Networks.TESTNET;
 }
 
+export function pendingHashFromError(err: unknown): string {
+  if (err && typeof err === "object") {
+    const record = err as { txHash?: unknown; hash?: unknown; message?: unknown };
+    for (const value of [record.txHash, record.hash]) {
+      if (typeof value === "string" && HASH_RE.test(value)) return value.toLowerCase();
+    }
+  }
+  const message = err instanceof Error ? err.message : String(err ?? "");
+  const jsonHash = message.match(/"hash"\s*:\s*"([0-9a-f]{64})"/i);
+  if (jsonHash?.[1]) return jsonHash[1].toLowerCase();
+  const labeled = message.match(/\b(?:txHash|transaction)\s*[:=]\s*([0-9a-f]{64})\b/i);
+  return labeled?.[1]?.toLowerCase() || "";
+}
+
 async function confirmHash(server: rpc.Server, hash: string): Promise<rpc.Api.GetTransactionResponse> {
   for (let i = 0; i < 30; i++) {
     const current = await server.getTransaction(hash);
@@ -56,6 +72,39 @@ async function confirmHash(server: rpc.Server, hash: string): Promise<rpc.Api.Ge
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   return server.getTransaction(hash);
+}
+
+function rememberPending(hash: string) {
+  setMeta(PENDING_TX_KEY, hash);
+}
+
+function clearPending() {
+  deleteMeta(PENDING_TX_KEY);
+}
+
+async function settlePending(server: rpc.Server): Promise<void> {
+  const pending = getMeta(PENDING_TX_KEY);
+  if (!pending || !HASH_RE.test(pending)) return;
+  const confirmed = await confirmHash(server, pending);
+  if (confirmed.status === "SUCCESS" || confirmed.status === "FAILED") {
+    clearPending();
+    return;
+  }
+  throw new Error(`relayer_pending:${pending}`);
+}
+
+async function confirmOrThrow(server: rpc.Server, hash: string): Promise<rpc.Api.GetTransactionResponse> {
+  const confirmed = await confirmHash(server, hash);
+  if (confirmed.status === "SUCCESS") {
+    clearPending();
+    return confirmed;
+  }
+  if (confirmed.status === "FAILED") {
+    clearPending();
+    throw new Error("relayer_failed");
+  }
+  rememberPending(hash);
+  throw new Error(`relayer_pending:${hash}`);
 }
 
 async function invokeOnce(method: string, args: Record<string, unknown>): Promise<RelayerResult> {
@@ -66,6 +115,8 @@ async function invokeOnce(method: string, args: Record<string, unknown>): Promis
   const keypair = Keypair.fromSecret(secret);
   const passphrase = networkPassphrase();
   const server = new rpc.Server(rpcUrl());
+  await settlePending(server);
+
   const signer = contract.basicNodeSigner(keypair, passphrase);
   const client = await contract.Client.from({
     contractId,
@@ -80,19 +131,14 @@ async function invokeOnce(method: string, args: Record<string, unknown>): Promis
   try {
     sent = await assembled.signAndSend();
   } catch (err) {
-    const pendingHash =
-      err && typeof err === "object" && "txHash" in err
-        ? String((err as { txHash?: unknown }).txHash || "")
-        : "";
+    const pendingHash = pendingHashFromError(err);
     if (pendingHash) {
-      const confirmed = await confirmHash(server, pendingHash);
-      if (confirmed.status === "SUCCESS") {
-        return {
-          hash: pendingHash,
-          stellar_expert_url: expertTxUrl(pendingHash),
-          result: confirmed.returnValue ?? null,
-        };
-      }
+      const confirmed = await confirmOrThrow(server, pendingHash);
+      return {
+        hash: pendingHash,
+        stellar_expert_url: expertTxUrl(pendingHash),
+        result: confirmed.status === "SUCCESS" ? confirmed.returnValue ?? null : null,
+      };
     }
     throw err;
   }
@@ -101,9 +147,14 @@ async function invokeOnce(method: string, args: Record<string, unknown>): Promis
   if (!hash) throw new Error("relayer_missing_hash");
   const status = sent.getTransactionResponse?.status;
   if (status !== "SUCCESS") {
-    const confirmed = await confirmHash(server, hash);
-    if (confirmed.status !== "SUCCESS") throw new Error(`relayer_${confirmed.status.toLowerCase()}`);
+    const confirmed = await confirmOrThrow(server, hash);
+    return {
+      hash,
+      stellar_expert_url: expertTxUrl(hash),
+      result: confirmed.status === "SUCCESS" ? confirmed.returnValue ?? sent.result : sent.result,
+    };
   }
+  clearPending();
   return {
     hash,
     stellar_expert_url: expertTxUrl(hash),

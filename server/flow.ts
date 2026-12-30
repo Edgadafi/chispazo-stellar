@@ -6,6 +6,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Networks } from "@stellar/stellar-sdk";
 import {
+  getAgentSpend,
   getReceivableRow,
   hashSalt,
   insertAgentSpend,
@@ -13,6 +14,7 @@ import {
   operationsFor,
   paymentOwner,
   rememberPayment,
+  updateAgentSpendTx,
   updateReceivable,
   type StoredReceivable,
 } from "./db.js";
@@ -55,7 +57,7 @@ export type ReceivableRecord = {
   audit_hash: string;
   stellar_expert_url: string | null;
   operations: ChainOperation[];
-  chain_status: "local_only" | "submitted";
+  chain_status: "local_only" | "pending" | "submitted";
   chain_note: string;
 };
 
@@ -74,17 +76,24 @@ function contractExpertUrl(): string | null {
   return expertContractUrl(contract);
 }
 
-function localChain(): { chain_status: "local_only" | "submitted"; chain_note: string } {
+function localChain(): { chain_status: "local_only" | "pending" | "submitted"; chain_note: string } {
   if (chainConfigured()) {
     return {
-      chain_status: "submitted",
-      chain_note: "La llamada se firmó, envió y confirmó en Stellar Testnet.",
+      chain_status: "pending",
+      chain_note: "El registro local quedó guardado. Falta confirmar la llamada en Stellar Testnet.",
     };
   }
   return {
     chain_status: "local_only",
     chain_note:
       "Sin contrato desplegado o sin secreto de relayer. El registro vive en SQLite local.",
+  };
+}
+
+function submittedChain(): { chain_status: "submitted"; chain_note: string } {
+  return {
+    chain_status: "submitted",
+    chain_note: "La llamada se firmó, envió y confirmó en Stellar Testnet.",
   };
 }
 
@@ -135,16 +144,6 @@ export async function issueReceivable(input: {
   const id = "rx_" + randomBytes(6).toString("hex");
   const issuedAt = new Date().toISOString();
   const merchantHash = saltedHashHex(merchant);
-  await publish(
-    "issue_receivable",
-    {
-      id,
-      merchant_hash: saltedHash(merchant),
-      amount_cents: BigInt(input.amountCents),
-      quote_source: quote.source,
-    },
-    id,
-  );
   const chain = localChain();
   const row: StoredReceivable = {
     id,
@@ -167,6 +166,20 @@ export async function issueReceivable(input: {
     ...chain,
   };
   insertReceivable(row);
+  const published = await publish(
+    "issue_receivable",
+    {
+      id,
+      merchant_hash: saltedHash(merchant),
+      amount_cents: BigInt(input.amountCents),
+      quote_source: quote.source,
+    },
+    id,
+  );
+  if (published) {
+    Object.assign(row, submittedChain());
+    updateReceivable(row);
+  }
   return toRecord(row);
 }
 
@@ -178,18 +191,25 @@ export async function simulateBankPayment(input: {
   const paymentRef = input.paymentRef.trim();
   if (paymentRef.length < 6 || paymentRef.length > 64) throw new Error("payment_ref_invalid");
   const existingId = paymentOwner(paymentRef);
-  if (existingId) {
-    const existing = getReceivableRow(existingId);
-    if (!existing) throw new Error("receivable_not_found");
-    if (existingId !== input.receivableId) throw new Error("payment_ref_used");
-    return toRecord(existing);
-  }
+  if (existingId && existingId !== input.receivableId) throw new Error("payment_ref_used");
   const row = getReceivableRow(input.receivableId);
   if (!row) throw new Error("receivable_not_found");
+  if (existingId === input.receivableId && row.status !== "issued") return toRecord(row);
   if (row.status !== "issued") throw new Error("receivable_not_open");
   if (input.paidCents !== row.amount_cents) throw new Error("amount_mismatch");
   const paymentHash = saltedHash(paymentRef);
-  await publish(
+  const parts = fiscalSplit(row.amount_cents);
+  row.payment_ref = paymentRef;
+  row.payment_hash = paymentHash.toString("hex");
+  row.treasury_cents = parts.treasury_cents;
+  row.tax_cents = parts.tax_cents;
+  row.tax_is_estimate = 1;
+  const pending = localChain();
+  row.chain_status = pending.chain_status;
+  row.chain_note = pending.chain_note;
+  updateReceivable(row);
+  if (!existingId) rememberPayment(paymentRef, row.id);
+  const published = await publish(
     "settle_and_split",
     {
       id: row.id,
@@ -198,17 +218,10 @@ export async function simulateBankPayment(input: {
     },
     row.id,
   );
-  const parts = fiscalSplit(row.amount_cents);
   row.status = "settled";
-  row.payment_ref = paymentRef;
-  row.payment_hash = paymentHash.toString("hex");
-  row.treasury_cents = parts.treasury_cents;
-  row.tax_cents = parts.tax_cents;
-  row.tax_is_estimate = 1;
   row.settled_at = new Date().toISOString();
-  const chain = localChain();
-  row.chain_status = chain.chain_status;
-  row.chain_note = chain.chain_note;
+  if (published) Object.assign(row, submittedChain());
+  else Object.assign(row, localChain());
   row.audit_hash = auditHash([
     row.id,
     row.payment_hash,
@@ -218,7 +231,6 @@ export async function simulateBankPayment(input: {
     row.settled_at,
   ]);
   updateReceivable(row);
-  rememberPayment(paymentRef, row.id);
   return toRecord(row);
 }
 
@@ -232,17 +244,20 @@ export async function allocateReceivable(receivableId: string): Promise<Receivab
     treasuryCents: row.treasury_cents,
   });
   if (!allocation.accepted) throw new Error("etherfuse_rejected");
-  await publish(
+  row.etherfuse_mode = allocation.mode;
+  row.etherfuse_note = allocation.note;
+  const pending = localChain();
+  row.chain_status = pending.chain_status;
+  row.chain_note = pending.chain_note;
+  updateReceivable(row);
+  const published = await publish(
     "allocate_to_etherfuse",
     { id: row.id, mode: allocation.mode },
     row.id,
   );
   row.status = "allocated";
-  row.etherfuse_mode = allocation.mode;
-  row.etherfuse_note = allocation.note;
-  const chain = localChain();
-  row.chain_status = chain.chain_status;
-  row.chain_note = chain.chain_note;
+  if (published) Object.assign(row, submittedChain());
+  else Object.assign(row, localChain());
   row.audit_hash = auditHash([row.audit_hash, allocation.mode, allocation.reference]);
   updateReceivable(row);
   return toRecord(row);
@@ -259,10 +274,19 @@ export async function attachReceipt(input: {
   const hex = receiptHash.toString("hex");
   if (row.receipt_hash && row.receipt_hash !== hex) throw new Error("receipt_already_set");
   if (!row.receipt_hash) {
-    await publish("attach_receipt", { id: row.id, receipt_hash: receiptHash }, row.id);
     row.receipt_hash = hex;
     row.audit_hash = auditHash([row.audit_hash, hex]);
+    const pending = localChain();
+    row.chain_status = pending.chain_status;
+    row.chain_note = pending.chain_note;
     updateReceivable(row);
+  }
+  if (chainConfigured() && row.chain_status !== "submitted") {
+    const published = await publish("attach_receipt", { id: row.id, receipt_hash: receiptHash }, row.id);
+    if (published) {
+      Object.assign(row, submittedChain());
+      updateReceivable(row);
+    }
   }
   return toRecord(row);
 }
@@ -277,6 +301,26 @@ export async function recordAgentSpend(input: {
   }
   const spendHash = saltedHash(input.spendRef);
   const payeeHash = saltedHash(input.payeeRef);
+  const spendHex = spendHash.toString("hex");
+  const payeeHex = payeeHash.toString("hex");
+  const existing = getAgentSpend(spendHex);
+  if (existing?.tx_hash) {
+    return {
+      spend_hash: existing.spend_hash,
+      payee_hash: existing.payee_hash,
+      amount_cents: existing.amount_cents,
+      tx_hash: existing.tx_hash,
+    };
+  }
+  if (!existing) {
+    insertAgentSpend({
+      spendHash: spendHex,
+      payeeHash: payeeHex,
+      amountCents: input.amountCents,
+      txHash: null,
+      expertUrl: null,
+    });
+  }
   const published = await publish(
     "record_agent_spend",
     {
@@ -286,16 +330,16 @@ export async function recordAgentSpend(input: {
     },
     null,
   );
-  insertAgentSpend({
-    spendHash: spendHash.toString("hex"),
-    payeeHash: payeeHash.toString("hex"),
-    amountCents: input.amountCents,
-    txHash: published?.hash ?? null,
-    expertUrl: published?.stellar_expert_url ?? null,
-  });
+  if (published) {
+    updateAgentSpendTx({
+      spendHash: spendHex,
+      txHash: published.hash,
+      expertUrl: published.stellar_expert_url,
+    });
+  }
   return {
-    spend_hash: spendHash.toString("hex"),
-    payee_hash: payeeHash.toString("hex"),
+    spend_hash: spendHex,
+    payee_hash: payeeHex,
     amount_cents: input.amountCents,
     tx_hash: published?.hash ?? null,
   };

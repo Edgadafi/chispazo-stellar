@@ -46,9 +46,13 @@ function show(row) {
 }
 
 async function post(path, body) {
+  const token = document.querySelector('meta[name="chispazo-write-token"]')?.content || "";
   const res = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
