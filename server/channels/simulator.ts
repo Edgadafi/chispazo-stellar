@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
+import { publicLimits, takeLimit } from "../limits.js";
 import { loadOrCreateSession, readOutbound, requireSimulatorSession } from "./store.js";
 import { handleInboundText } from "./dispatch.js";
 
-export function openSimulatorSession(existingId?: string) {
+export function openSimulatorSession(existingId?: string, client = "unknown") {
   if (existingId) {
     const session = requireSimulatorSession(existingId);
     return { session_id: session.id };
   }
+  if (!takeLimit(`session:${client}`, publicLimits().sessionsPerIp)) throw new Error("rate_limited");
   const peer = "sim_" + randomBytes(8).toString("hex");
   const session = loadOrCreateSession("simulator", peer);
   return { session_id: session.id };

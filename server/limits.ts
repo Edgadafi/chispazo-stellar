@@ -1,0 +1,52 @@
+/**
+ * Topes de las rutas públicas del cliente.
+ * Evitan que un visitante llene SQLite, el relayer o la cuota del modelo.
+ */
+
+type Window = { count: number; resetAt: number };
+
+const windows = new Map<string, Window>();
+
+function envInt(name: string, fallback: number): number {
+  const raw = Number(process.env[name] || "");
+  if (Number.isInteger(raw) && raw > 0) return raw;
+  return fallback;
+}
+
+export function publicLimits() {
+  return {
+    windowMs: envInt("CHISPAZO_RATE_WINDOW_MS", 10 * 60 * 1000),
+    sessionsPerIp: envInt("CHISPAZO_SESSION_LIMIT", 20),
+    messagesPerSession: envInt("CHISPAZO_MESSAGE_LIMIT", 40),
+    checkoutsPerSession: envInt("CHISPAZO_CHECKOUT_LIMIT", 6),
+    checkoutsGlobal: envInt("CHISPAZO_CHECKOUT_GLOBAL_LIMIT", 30),
+    paysPerCharge: envInt("CHISPAZO_PAY_LIMIT", 4),
+    modelPerSession: envInt("CHISPAZO_AI_SESSION_LIMIT", 8),
+    modelGlobal: envInt("CHISPAZO_AI_GLOBAL_LIMIT", 40),
+    modelTimeoutMs: envInt("CHISPAZO_AI_TIMEOUT_MS", 4000),
+    publicRelayerMax: envInt("CHISPAZO_PUBLIC_RELAYER_MAX", 2),
+    maxSessions: envInt("CHISPAZO_MAX_SESSIONS", 200),
+    maxInbound: envInt("CHISPAZO_MAX_INBOUND", 5000),
+    maxOutboxPerSession: envInt("CHISPAZO_MAX_OUTBOX", 200),
+  };
+}
+
+export function takeLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {
+  const now = Date.now();
+  const current = windows.get(key);
+  if (!current || current.resetAt <= now) {
+    windows.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (current.count >= max) return false;
+  current.count += 1;
+  return true;
+}
+
+export function resetLimits() {
+  windows.clear();
+}
+
+export function clientKey(req: { socket?: { remoteAddress?: string | null } }): string {
+  return (req.socket?.remoteAddress || "unknown").replace(/^::ffff:/, "");
+}

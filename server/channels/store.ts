@@ -1,5 +1,9 @@
 import { randomBytes } from "node:crypto";
 import {
+  countCustomerSessions,
+  countInboundMessages,
+  countOutbox,
+  inboundMessageSeen,
   getCustomerSession,
   getCustomerSessionById,
   insertOutbox,
@@ -8,18 +12,23 @@ import {
   upsertCustomerSession,
   type CustomerSession,
 } from "../db.js";
+import { publicLimits } from "../limits.js";
 import { emptyCustomerState, type CustomerState } from "../bots/customer.js";
 import type { ChannelName, OutboundMessage } from "./types.js";
 
 export function claimInbound(messageId: string, channel: ChannelName): boolean {
   const id = messageId.trim();
   if (id.length < 1 || id.length > 180) return false;
-  return rememberInboundMessage(`${channel}:${id}`, channel);
+  const stored = `${channel}:${id}`;
+  if (inboundMessageSeen(stored)) return false;
+  if (countInboundMessages() >= publicLimits().maxInbound) throw new Error("rate_limited");
+  return rememberInboundMessage(stored, channel);
 }
 
 export function loadOrCreateSession(channel: ChannelName, peerId: string): CustomerSession {
   const existing = getCustomerSession(channel, peerId);
   if (existing) return existing;
+  if (countCustomerSessions() >= publicLimits().maxSessions) throw new Error("rate_limited");
   const row: CustomerSession = {
     id: "ses_" + randomBytes(8).toString("hex"),
     channel,
@@ -50,6 +59,7 @@ export function saveState(session: CustomerSession, state: CustomerState) {
 }
 
 export function enqueueOutbound(sessionId: string, message: OutboundMessage) {
+  if (countOutbox(sessionId) >= publicLimits().maxOutboxPerSession) throw new Error("rate_limited");
   insertOutbox(sessionId, JSON.stringify(message));
 }
 

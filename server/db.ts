@@ -426,6 +426,13 @@ export function updateCustomerOrder(row: CustomerOrder) {
     .run(row.status, row.paid_at, row.notified_at, row.id);
 }
 
+export function inboundMessageSeen(messageId: string): boolean {
+  const row = openDb().prepare("SELECT message_id FROM inbound_messages WHERE message_id = ?").get(messageId) as
+    | { message_id: string }
+    | undefined;
+  return Boolean(row);
+}
+
 export function rememberInboundMessage(messageId: string, channel: string): boolean {
   const result = openDb()
     .prepare(
@@ -449,4 +456,30 @@ export function listOutbox(sessionId: string, afterId: number): Array<{ id: numb
       `SELECT id, payload_json FROM channel_outbox WHERE session_id = ? AND id > ? ORDER BY id ASC`,
     )
     .all(sessionId, afterId) as Array<{ id: number; payload_json: string }>;
+}
+
+export function countCustomerSessions(): number {
+  const row = openDb().prepare("SELECT COUNT(*) AS n FROM customer_sessions").get() as { n: number };
+  return Number(row.n);
+}
+
+export function countInboundMessages(): number {
+  const row = openDb().prepare("SELECT COUNT(*) AS n FROM inbound_messages").get() as { n: number };
+  return Number(row.n);
+}
+
+export function countOutbox(sessionId: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM channel_outbox WHERE session_id = ?")
+    .get(sessionId) as { n: number };
+  return Number(row.n);
+}
+
+export function getOpenOrderForSession(sessionId: string): CustomerOrder | null {
+  const row = openDb()
+    .prepare(
+      `SELECT * FROM customer_orders WHERE session_id = ? AND status = 'open' ORDER BY created_at DESC LIMIT 1`,
+    )
+    .get(sessionId) as CustomerOrder | undefined;
+  return row ?? null;
 }

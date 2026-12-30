@@ -7,11 +7,14 @@ import {
   getCustomerOrder,
   getCustomerOrderByReceivable,
   getCustomerSessionById,
+  getOpenOrderForSession,
   insertCustomerOrder,
   updateCustomerOrder,
   type CustomerOrder,
 } from "./db.js";
 import { attachReceipt, getReceivable, issueReceivable, simulateBankPayment } from "./flow.js";
+import { publicLimits, takeLimit } from "./limits.js";
+import { beginPublicRelayerJob, chainConfigured, endPublicRelayerJob } from "./relayer.js";
 
 export type CatalogItem = {
   sku: string;
@@ -154,15 +157,35 @@ function toPublic(order: CustomerOrder): PublicCharge {
   return charge;
 }
 
+async function withPublicRelayer<T>(work: () => Promise<T>): Promise<T> {
+  if (!chainConfigured()) return work();
+  beginPublicRelayerJob(publicLimits().publicRelayerMax);
+  try {
+    return await work();
+  } finally {
+    endPublicRelayerJob();
+  }
+}
+
 export async function createCharge(input: {
   sessionId: string;
   lines: CartLine[];
 }): Promise<{ order: CustomerOrder; payToken: string; charge: PublicCharge }> {
+  const limits = publicLimits();
+  if (!takeLimit(`checkout:${input.sessionId}`, limits.checkoutsPerSession)) throw new Error("rate_limited");
+  if (!takeLimit("checkout:global", limits.checkoutsGlobal)) throw new Error("rate_limited");
+  const open = getOpenOrderForSession(input.sessionId);
+  if (open) {
+    refreshExpiry(open);
+    if (open.status === "open") throw new Error("charge_already_open");
+  }
   const priced = priceCart(input.lines);
-  const receivable = await issueReceivable({
-    merchantRef: "local_demo",
-    amountCents: priced.total_cents,
-  });
+  const receivable = await withPublicRelayer(() =>
+    issueReceivable({
+      merchantRef: "local_demo",
+      amountCents: priced.total_cents,
+    }),
+  );
   const payToken = randomBytes(24).toString("hex");
   const now = new Date();
   const order: CustomerOrder = {
@@ -198,11 +221,14 @@ export async function simulateCustomerPayment(receivableId: string, payToken: st
   const order = requireChargeOrder(receivableId, payToken);
   if (order.status === "expired") throw new Error("charge_expired");
   if (order.status === "paid") return toPublic(order);
-  const paid = await simulateBankPayment({
-    receivableId: order.receivable_id,
-    paymentRef: `sim_${order.id}`,
-    paidCents: order.total_cents,
-  });
+  if (!takeLimit(`pay:${order.id}`, publicLimits().paysPerCharge)) throw new Error("rate_limited");
+  const paid = await withPublicRelayer(() =>
+    simulateBankPayment({
+      receivableId: order.receivable_id,
+      paymentRef: `sim_${order.id}`,
+      paidCents: order.total_cents,
+    }),
+  );
   const payload = receiptText({
     ...toPublic(order),
     status: "paid",
@@ -212,7 +238,7 @@ export async function simulateCustomerPayment(receivableId: string, payToken: st
     stellar_expert_url: paid.stellar_expert_url,
     paid_at: paid.settled_at,
   });
-  await attachReceipt({ receivableId: order.receivable_id, receiptPayload: payload });
+  await withPublicRelayer(() => attachReceipt({ receivableId: order.receivable_id, receiptPayload: payload }));
   order.status = "paid";
   order.paid_at = paid.settled_at;
   updateCustomerOrder(order);

@@ -41,6 +41,12 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `STELLAR_CONTRACT_ID` | Contract id, cuando exista |
 | `STELLAR_RELAYER_SECRET` | Secreto del relayer, solo en el servidor |
 | `CHISPAZO_WRITE_TOKEN` | Token de las escrituras HTTP. Obligatorio fuera de loopback |
+| `CHISPAZO_SESSION_LIMIT` | Sesiones nuevas del simulador por IP en la ventana |
+| `CHISPAZO_MESSAGE_LIMIT` | Mensajes por sesión en la ventana |
+| `CHISPAZO_CHECKOUT_LIMIT` | Cobros por sesión en la ventana |
+| `CHISPAZO_PUBLIC_RELAYER_MAX` | Escrituras públicas simultáneas en la cola del relayer |
+| `CHISPAZO_AI_TIMEOUT_MS` | Tiempo máximo de una llamada al modelo |
+| `CHISPAZO_AI_SESSION_LIMIT` | Llamadas al modelo por sesión en la ventana |
 | `CHISPAZO_TLS_CERT` | Certificado TLS. Obligatorio fuera de loopback |
 | `CHISPAZO_TLS_KEY` | Clave TLS. Obligatoria fuera de loopback |
 | `CHISPAZO_ALLOWED_HOSTS` | Hosts extra permitidos. Obligatorio si `HOST` es `0.0.0.0` |
@@ -56,5 +62,11 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `WHATSAPP_TEST_NUMBER` | Si existe, solo ese remitente entra al bot |
 | `CHISPAZO_CHARGE_TTL_SECONDS` | Vencimiento del cobro. Vacío = 900 |
 | `CHISPAZO_PUBLIC_URL` | Origen público del QR. Vacío = Host de la petición |
+| `CHISPAZO_SESSION_LIMIT` | Sesiones nuevas del simulador por IP en la ventana |
+| `CHISPAZO_MESSAGE_LIMIT` | Mensajes por sesión en la ventana |
+| `CHISPAZO_CHECKOUT_LIMIT` | Cobros por sesión en la ventana |
+| `CHISPAZO_PUBLIC_RELAYER_MAX` | Escrituras públicas simultáneas en la cola del relayer |
+| `CHISPAZO_AI_TIMEOUT_MS` | Tiempo máximo de una llamada al modelo |
+| `CHISPAZO_AI_SESSION_LIMIT` | Llamadas al modelo por sesión en la ventana |
 
 Explorador: [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).

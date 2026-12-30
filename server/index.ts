@@ -35,6 +35,7 @@ import {
   recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
+import { clientKey } from "./limits.js";
 import { readPublicCharge } from "./orders.js";
 import { qrPng } from "./qr.js";
 
@@ -198,7 +199,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       return json(res, 200, { ok: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : "webhook_failed";
-      return json(res, message === "body_too_large" ? 413 : 400, { error: message });
+      const status =
+        message === "body_too_large" ? 413
+        : message === "rate_limited" || message === "relayer_busy" ? 429
+        : 400;
+      return json(res, status, { error: message });
     }
   }
 
@@ -214,7 +219,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       return json(res, 200, charge);
     } catch (err) {
       const message = err instanceof Error ? err.message : "pay_failed";
-      const status = message === "charge_not_found" ? 404 : message === "charge_expired" ? 410 : 409;
+      const status =
+        message === "charge_not_found" ? 404
+        : message === "charge_expired" ? 410
+        : message === "rate_limited" || message === "relayer_busy" ? 429
+        : 409;
       return json(res, status, { error: message });
     }
   }
@@ -224,18 +233,22 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       const body = await readBody(req);
       if (path === "/api/cliente/sesion") {
         const existing = typeof body.session_id === "string" ? body.session_id : "";
-        return json(res, 200, openSimulatorSession(existing || undefined));
+        return json(res, 200, openSimulatorSession(existing || undefined, clientKey(req)));
       }
       const result = await postSimulatorMessage({
         sessionId: String(body.session_id || ""),
         messageId: String(body.message_id || ""),
-        text: String(body.text || ""),
+        text: String(body.text || "").slice(0, 500),
         publicOrigin: requestOrigin(req),
       });
       return json(res, 200, result);
     } catch (err) {
       const message = err instanceof Error ? err.message : "simulator_failed";
-      return json(res, message === "session_not_found" ? 404 : 400, { error: message });
+      const status =
+        message === "session_not_found" ? 404
+        : message === "rate_limited" || message === "relayer_busy" ? 429
+        : 400;
+      return json(res, status, { error: message });
     }
   }
 

@@ -13,6 +13,7 @@ import {
   type CartLine,
 } from "../orders.js";
 import type { OutboundPart } from "../channels/types.js";
+import { publicLimits, takeLimit } from "../limits.js";
 
 export type CustomerState = {
   cart: CartLine[];
@@ -91,15 +92,21 @@ export function parseCommand(raw: string): Intent {
   return { kind: "unknown" };
 }
 
-async function intentFromModel(text: string): Promise<Intent | null> {
+async function intentFromModel(text: string, sessionId: string): Promise<Intent | null> {
   const key = process.env.OPENAI_API_KEY?.trim() || process.env.CHISPAZO_AI_API_KEY?.trim() || "";
   if (!key) return null;
+  const limits = publicLimits();
+  if (!takeLimit(`ai:${sessionId}`, limits.modelPerSession)) return null;
+  if (!takeLimit("ai:global", limits.modelGlobal)) return null;
   const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.CHISPAZO_AI_MODEL || "gpt-4o-mini";
   const catalog = CATALOG.map((item) => `${item.n}:${item.sku}:${item.name}`).join(", ");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), limits.modelTimeoutMs);
   try {
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
+      signal: controller.signal,
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${key}`,
@@ -145,13 +152,15 @@ async function intentFromModel(text: string): Promise<Intent | null> {
     return null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-export async function resolveIntent(text: string): Promise<Intent> {
+export async function resolveIntent(text: string, sessionId = "anon"): Promise<Intent> {
   const command = parseCommand(text);
   if (command.kind !== "unknown") return command;
-  return (await intentFromModel(text)) ?? command;
+  return (await intentFromModel(text, sessionId)) ?? command;
 }
 
 export async function handleCustomerTurn(input: {
@@ -160,7 +169,7 @@ export async function handleCustomerTurn(input: {
   state: CustomerState;
   publicOrigin: string;
 }): Promise<{ state: CustomerState; parts: OutboundPart[] }> {
-  const intent = await resolveIntent(input.text);
+  const intent = await resolveIntent(input.text, input.sessionId);
   const state: CustomerState = {
     cart: input.state.cart.map((line) => ({ ...line })),
     open_receivable_id: input.state.open_receivable_id,
@@ -194,7 +203,19 @@ export async function handleCustomerTurn(input: {
     if (state.cart.length === 0) {
       return { state, parts: [{ type: "text", text: "Agrega productos antes de pagar. Escribe menú." }] };
     }
-    const created = await createCharge({ sessionId: input.sessionId, lines: state.cart });
+    let created;
+    try {
+      created = await createCharge({ sessionId: input.sessionId, lines: state.cart });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "checkout_failed";
+      if (message === "rate_limited" || message === "relayer_busy") {
+        return { state, parts: [{ type: "text", text: "Hay demasiados cobros en este momento. Espera un poco y vuelve a escribir pagar." }] };
+      }
+      if (message === "charge_already_open") {
+        return { state, parts: [{ type: "text", text: "Ya hay un cobro abierto. Paga ese QR o espera a que venza." }] };
+      }
+      throw err;
+    }
     state.cart = [];
     state.open_receivable_id = created.charge.receivable_id;
     const payUrl = `${input.publicOrigin}/pagar/${created.charge.receivable_id}?t=${created.payToken}`;
