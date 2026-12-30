@@ -10,7 +10,7 @@ export function openSimulatorSession(existingId?: string, client = "unknown") {
   }
   if (!takeLimit(`session:${client}`, publicLimits().sessionsPerIp)) throw new Error("rate_limited");
   const peer = "sim_" + randomBytes(8).toString("hex");
-  const session = loadOrCreateSession("simulator", peer);
+  const session = loadOrCreateSession("simulator", peer, client);
   return { session_id: session.id };
 }
 

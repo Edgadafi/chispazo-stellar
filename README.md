@@ -71,5 +71,7 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `CHISPAZO_PUBLIC_RETENTION_MS` | Tiempo que se conservan sesiones inactivas, ids de mensaje y bandeja. Vacío = 86400000 |
 | `CHISPAZO_MAX_INBOUND_PER_SESSION` | Ids de mensaje guardados por sesión. Vacío = 200 |
 | `CHISPAZO_MAX_INBOUND_PER_CLIENT` | Ids de mensaje guardados por IP del simulador o teléfono de WhatsApp. Vacío = 800 |
+| `CHISPAZO_MAX_SESSIONS_PER_CLIENT` | Sesiones guardadas por IP del simulador o teléfono de WhatsApp. Vacío = 20 |
+| `CHISPAZO_CHECKOUT_CLIENT_LIMIT` | Cobros por cliente en la ventana. Vacío = 8 |
 
 Explorador: [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).

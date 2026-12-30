@@ -173,6 +173,10 @@ export async function createCharge(input: {
 }): Promise<{ order: CustomerOrder; payToken: string; charge: PublicCharge }> {
   const limits = publicLimits();
   if (!takeLimit(`checkout:${input.sessionId}`, limits.checkoutsPerSession)) throw new Error("rate_limited");
+  const client = getCustomerSessionById(input.sessionId)?.client_key || "";
+  if (client && !takeLimit(`checkout-client:${client}`, limits.checkoutsPerClient)) {
+    throw new Error("rate_limited");
+  }
   if (!takeLimit("checkout:global", limits.checkoutsGlobal)) throw new Error("rate_limited");
   const open = getOpenOrderForSession(input.sessionId);
   if (open) {

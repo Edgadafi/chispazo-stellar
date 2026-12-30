@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   countCustomerSessions,
+  countCustomerSessionsForClient,
   countInboundForClient,
   countInboundForSession,
   countInboundMessages,
@@ -55,17 +56,26 @@ export function claimInbound(
   return rememberInboundMessage(stored, channel, sessionId, clientKey ?? null);
 }
 
-export function loadOrCreateSession(channel: ChannelName, peerId: string): CustomerSession {
+export function loadOrCreateSession(
+  channel: ChannelName,
+  peerId: string,
+  clientKey?: string,
+): CustomerSession {
   const existing = getCustomerSession(channel, peerId);
   if (existing) return existing;
   pruneExpiredPublicRows();
-  if (countCustomerSessions() >= publicLimits().maxSessions) throw new Error("rate_limited");
+  const limits = publicLimits();
+  if (clientKey && countCustomerSessionsForClient(clientKey) >= limits.maxSessionsPerClient) {
+    throw new Error("rate_limited");
+  }
+  if (countCustomerSessions() >= limits.maxSessions) throw new Error("rate_limited");
   const row: CustomerSession = {
     id: "ses_" + randomBytes(8).toString("hex"),
     channel,
     peer_id: peerId,
     state_json: JSON.stringify(emptyCustomerState()),
     updated_at: new Date().toISOString(),
+    client_key: clientKey ?? null,
   };
   upsertCustomerSession(row);
   return getCustomerSession(channel, peerId) ?? row;

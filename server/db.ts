@@ -104,6 +104,7 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       peer_id TEXT NOT NULL,
       state_json TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      client_key TEXT,
       UNIQUE(channel, peer_id)
     );
     CREATE TABLE IF NOT EXISTS customer_orders (
@@ -133,15 +134,21 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       created_at TEXT NOT NULL
     );
   `);
-  ensureInboundColumns(db);
+  ensurePublicColumns(db);
   return db;
 }
 
-function ensureInboundColumns(conn: DatabaseSync) {
-  const cols = conn.prepare("PRAGMA table_info(inbound_messages)").all() as Array<{ name: string }>;
-  const names = new Set(cols.map((col) => col.name));
-  if (!names.has("session_id")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN session_id TEXT");
-  if (!names.has("client_key")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN client_key TEXT");
+function columnNames(conn: DatabaseSync, table: string): Set<string> {
+  const cols = conn.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  return new Set(cols.map((col) => col.name));
+}
+
+function ensurePublicColumns(conn: DatabaseSync) {
+  const inbound = columnNames(conn, "inbound_messages");
+  if (!inbound.has("session_id")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN session_id TEXT");
+  if (!inbound.has("client_key")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN client_key TEXT");
+  const sessions = columnNames(conn, "customer_sessions");
+  if (!sessions.has("client_key")) conn.exec("ALTER TABLE customer_sessions ADD COLUMN client_key TEXT");
 }
 
 export function closeDb() {
@@ -349,6 +356,7 @@ export type CustomerSession = {
   peer_id: string;
   state_json: string;
   updated_at: string;
+  client_key: string | null;
 };
 
 export type CustomerOrder = {
@@ -382,13 +390,14 @@ export function getCustomerSessionById(id: string): CustomerSession | null {
 export function upsertCustomerSession(row: CustomerSession) {
   openDb()
     .prepare(
-      `INSERT INTO customer_sessions (id, channel, peer_id, state_json, updated_at)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO customer_sessions (id, channel, peer_id, state_json, updated_at, client_key)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(channel, peer_id) DO UPDATE SET
          state_json = excluded.state_json,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at,
+         client_key = COALESCE(customer_sessions.client_key, excluded.client_key)`,
     )
-    .run(row.id, row.channel, row.peer_id, row.state_json, row.updated_at);
+    .run(row.id, row.channel, row.peer_id, row.state_json, row.updated_at, row.client_key);
 }
 
 export function insertCustomerOrder(row: CustomerOrder) {
@@ -493,6 +502,13 @@ export function prunePublicCustomerData(cutoffIso: string, nowIso = new Date().t
 
 export function countCustomerSessions(): number {
   const row = openDb().prepare("SELECT COUNT(*) AS n FROM customer_sessions").get() as { n: number };
+  return Number(row.n);
+}
+
+export function countCustomerSessionsForClient(clientKey: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM customer_sessions WHERE client_key = ?")
+    .get(clientKey) as { n: number };
   return Number(row.n);
 }
 

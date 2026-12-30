@@ -36,15 +36,15 @@ export async function handleInboundText(
   sessionId: string;
   replies: OutboundMessage | null;
 }> {
+  const clientKey = input.clientKey || (input.channel === "whatsapp" ? `wa:${input.peerId}` : undefined);
   if (inboundAlreadyClaimed(input.messageId, input.channel)) {
-    const session = loadOrCreateSession(input.channel, input.peerId);
+    const session = loadOrCreateSession(input.channel, input.peerId, clientKey);
     return { duplicate: true, sessionId: session.id, replies: null };
   }
-  const session = loadOrCreateSession(input.channel, input.peerId);
+  const session = loadOrCreateSession(input.channel, input.peerId, clientKey);
   if (!takeLimit(`msg:${session.id}`, publicLimits().messagesPerSession)) {
     throw new Error("rate_limited");
   }
-  const clientKey = input.clientKey || (input.channel === "whatsapp" ? `wa:${input.peerId}` : undefined);
   if (!claimInbound(input.messageId, input.channel, session.id, clientKey)) {
     return { duplicate: true, sessionId: session.id, replies: null };
   }

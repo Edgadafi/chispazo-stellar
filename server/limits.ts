@@ -17,8 +17,10 @@ export function publicLimits() {
   return {
     windowMs: envInt("CHISPAZO_RATE_WINDOW_MS", 10 * 60 * 1000),
     sessionsPerIp: envInt("CHISPAZO_SESSION_LIMIT", 20),
+    maxSessionsPerClient: envInt("CHISPAZO_MAX_SESSIONS_PER_CLIENT", 20),
     messagesPerSession: envInt("CHISPAZO_MESSAGE_LIMIT", 40),
     checkoutsPerSession: envInt("CHISPAZO_CHECKOUT_LIMIT", 6),
+    checkoutsPerClient: envInt("CHISPAZO_CHECKOUT_CLIENT_LIMIT", 8),
     checkoutsGlobal: envInt("CHISPAZO_CHECKOUT_GLOBAL_LIMIT", 30),
     paysPerCharge: envInt("CHISPAZO_PAY_LIMIT", 4),
     modelPerSession: envInt("CHISPAZO_AI_SESSION_LIMIT", 8),
