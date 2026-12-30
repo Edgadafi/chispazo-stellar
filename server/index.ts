@@ -35,7 +35,7 @@ import { isMerchantSender } from "./bots/merchant.js";
 import { confirmInvoice, previewInvoice, publicInvoice, readFiscalProfile, saveFiscalProfile } from "./cfdi.js";
 import { getInvoice } from "./db.js";
 import { openDb } from "./db.js";
-import { receiptPdf, verifyReceipt } from "./receipts.js";
+import { ensureReceipt, receiptPdf, verifyReceipt } from "./receipts.js";
 import { parsePeriod, salesCsv, salesReport } from "./reports.js";
 import {
   allocateReceivable,
@@ -260,7 +260,9 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
         return json(res, 401, { error: "unauthorized" });
       }
       try {
-        const pdf = await receiptPdf(decodeURIComponent(merchantPdf[1]!), requestOrigin(req));
+        const receiptId = decodeURIComponent(merchantPdf[1]!);
+        await ensureReceipt(receiptId);
+        const pdf = await receiptPdf(receiptId, requestOrigin(req));
         res.writeHead(200, { "content-type": "application/pdf", "cache-control": "no-store" });
         res.end(pdf);
       } catch {

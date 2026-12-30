@@ -159,12 +159,15 @@ export async function verifyReceipt(receivableId: string): Promise<ReceiptVerifi
 }
 
 export async function receiptPdf(receivableId: string, publicOrigin: string): Promise<Buffer> {
-  const payload = await ensureReceipt(receivableId);
   const receivable = getReceivable(receivableId);
   if (!receivable) throw new Error("receivable_not_found");
+  if (receivable.status === "issued") throw new Error("receivable_not_settled");
+  const payload = getReceiptPayload(receivableId);
+  if (!payload || !receivable.receipt_hash) throw new Error("receipt_unavailable");
+  const hash = saltedHashHex(payload);
+  if (hash !== receivable.receipt_hash) throw new Error("receipt_unavailable");
   const verifyUrl = `${publicOrigin.replace(/\/$/, "")}/verificar/${receivableId}`;
   const qr = await qrPng(verifyUrl);
-  const hash = saltedHashHex(payload);
   return await new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 48 });
     const chunks: Buffer[] = [];
