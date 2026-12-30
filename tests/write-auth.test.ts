@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,6 +8,8 @@ process.env.ETHERFUSE_MODE = "testnet_sim";
 process.env.STELLAR_CONTRACT_ID = "";
 process.env.STELLAR_RELAYER_SECRET = "";
 process.env.CHISPAZO_WRITE_TOKEN = "test-write-token-32chars-ok";
+process.env.CHISPAZO_TLS_CERT = "";
+process.env.CHISPAZO_TLS_KEY = "";
 process.env.CHISPAZO_DB_PATH = join(mkdtempSync(join(tmpdir(), "chispazo-auth-")), "auth.sqlite");
 
 const { configureWriteAuth } = await import("../server/auth.js");
@@ -20,10 +22,11 @@ const auth = configureWriteAuth("127.0.0.1");
 process.env.CHISPAZO_WRITE_TOKEN = "";
 assert.throws(() => configureWriteAuth("0.0.0.0"), /write_token_required_for_public_host/);
 process.env.CHISPAZO_WRITE_TOKEN = "test-write-token-32chars-ok";
+assert.throws(() => configureWriteAuth("0.0.0.0"), /tls_required_for_public_host|allowed_hosts_required_for_public_bind/);
 configureWriteAuth("127.0.0.1");
 
 const server = createServer((req, res) => {
-  handle(req, res, auth.token).catch(() => {
+  handle(req, res).catch(() => {
     res.writeHead(500);
     res.end();
   });
@@ -36,8 +39,23 @@ const base = `http://127.0.0.1:${address.port}`;
 
 const page = await fetch(`${base}/`);
 const html = await page.text();
-assert.match(html, /chispazo-write-token/);
-assert.match(html, new RegExp(auth.token));
+assert.equal(page.status, 200);
+assert.doesNotMatch(html, /chispazo-write-token/);
+assert.doesNotMatch(html, new RegExp(auth.token));
+assert.match(html, /id="write-token"/);
+
+const reboundStatus = await new Promise<number>((resolve, reject) => {
+  const req = httpRequest(
+    { hostname: "127.0.0.1", port: address.port, path: "/", headers: { host: "evil.example" } },
+    (res) => {
+      res.resume();
+      resolve(res.statusCode || 0);
+    },
+  );
+  req.on("error", reject);
+  req.end();
+});
+assert.equal(reboundStatus, 403);
 
 const denied = await fetch(`${base}/api/stellar/receivables`, {
   method: "POST",

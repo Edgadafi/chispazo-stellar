@@ -29,7 +29,7 @@ El constructor corre una sola vez al desplegar. Los eventos usan `#[contracteven
 
 `server/relayer.ts` firma con el secreto del servidor, envía por RPC y espera la confirmación. Las escrituras se serializan. Si el SDK deja una transacción pendiente, el relayer extrae el hash del error y confirma ese hash antes de firmar otra. Cada operación confirmada guarda su hash y `https://stellar.expert/explorer/testnet/tx/...`.
 
-El estado de la demo vive en SQLite local. El registro local se guarda antes de publicar en Testnet. La sal de los hashes también queda en SQLite y no se publica. Las escrituras HTTP piden `CHISPAZO_WRITE_TOKEN`.
+El estado de la demo vive en SQLite local. El registro local se guarda antes de publicar en Testnet. La sal de los hashes también queda en SQLite y no se publica. Las escrituras HTTP piden `CHISPAZO_WRITE_TOKEN`. El servidor rechaza un `Host` que no esté permitido. Fuera de loopback solo escucha con TLS.
 
 ## Respaldos honestos
 

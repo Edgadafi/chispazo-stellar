@@ -25,7 +25,7 @@ npm run setup:testnet
 npm start
 ```
 
-`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. Las escrituras de `/api/stellar/*` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback la página local recibe ese token. Si `HOST` no es loopback, el token de entorno es obligatorio.
+`npm run setup:testnet` crea la identidad del relayer, la fondea con Friendbot y despliega el contrato. Luego abre `http://127.0.0.1:4177`. Las escrituras de `/api/stellar/*` piden `Authorization: Bearer` con `CHISPAZO_WRITE_TOKEN`. En loopback el servidor imprime el token y la página lo pide en el formulario. El `Host` tiene que ser loopback. Si `HOST` no es loopback, hacen falta token, certificado TLS y clave.
 
 Detalle de arquitectura, límites y pendientes: [`docs/orbit-stellar-mvp.md`](docs/orbit-stellar-mvp.md).
 
@@ -40,6 +40,9 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `STELLAR_CONTRACT_ID` | Contract id, cuando exista |
 | `STELLAR_RELAYER_SECRET` | Secreto del relayer, solo en el servidor |
 | `CHISPAZO_WRITE_TOKEN` | Token de las escrituras HTTP. Obligatorio fuera de loopback |
+| `CHISPAZO_TLS_CERT` | Certificado TLS. Obligatorio fuera de loopback |
+| `CHISPAZO_TLS_KEY` | Clave TLS. Obligatoria fuera de loopback |
+| `CHISPAZO_ALLOWED_HOSTS` | Hosts extra permitidos. Obligatorio si `HOST` es `0.0.0.0` |
 | `CHISPAZO_DB_PATH` | Ruta de SQLite. Vacío = `data/chispazo.sqlite` |
 | `STELLAR_QUOTE_URL` | Feed opcional de cotización |
 | `ETHERFUSE_MODE` | `testnet_sim` o `live` |

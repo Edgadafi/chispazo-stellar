@@ -46,7 +46,7 @@ function show(row) {
 }
 
 async function post(path, body) {
-  const token = document.querySelector('meta[name="chispazo-write-token"]')?.content || "";
+  const token = document.getElementById("write-token")?.value || "";
   const res = await fetch(path, {
     method: "POST",
     headers: {
