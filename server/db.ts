@@ -122,7 +122,9 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
     CREATE TABLE IF NOT EXISTS inbound_messages (
       message_id TEXT PRIMARY KEY,
       channel TEXT NOT NULL,
-      received_at TEXT NOT NULL
+      received_at TEXT NOT NULL,
+      session_id TEXT,
+      client_key TEXT
     );
     CREATE TABLE IF NOT EXISTS channel_outbox (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -131,7 +133,15 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       created_at TEXT NOT NULL
     );
   `);
+  ensureInboundColumns(db);
   return db;
+}
+
+function ensureInboundColumns(conn: DatabaseSync) {
+  const cols = conn.prepare("PRAGMA table_info(inbound_messages)").all() as Array<{ name: string }>;
+  const names = new Set(cols.map((col) => col.name));
+  if (!names.has("session_id")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN session_id TEXT");
+  if (!names.has("client_key")) conn.exec("ALTER TABLE inbound_messages ADD COLUMN client_key TEXT");
 }
 
 export function closeDb() {
@@ -433,12 +443,18 @@ export function inboundMessageSeen(messageId: string): boolean {
   return Boolean(row);
 }
 
-export function rememberInboundMessage(messageId: string, channel: string): boolean {
+export function rememberInboundMessage(
+  messageId: string,
+  channel: string,
+  sessionId: string,
+  clientKey: string | null,
+): boolean {
   const result = openDb()
     .prepare(
-      `INSERT OR IGNORE INTO inbound_messages (message_id, channel, received_at) VALUES (?, ?, ?)`,
+      `INSERT OR IGNORE INTO inbound_messages (message_id, channel, received_at, session_id, client_key)
+       VALUES (?, ?, ?, ?, ?)`,
     )
-    .run(messageId, channel, new Date().toISOString());
+    .run(messageId, channel, new Date().toISOString(), sessionId, clientKey);
   return Number(result.changes) > 0;
 }
 
@@ -458,15 +474,21 @@ export function listOutbox(sessionId: string, afterId: number): Array<{ id: numb
     .all(sessionId, afterId) as Array<{ id: number; payload_json: string }>;
 }
 
-export function prunePublicCustomerData(cutoffIso: string) {
+export function prunePublicCustomerData(cutoffIso: string, nowIso = new Date().toISOString()) {
   const db = openDb();
+  db.prepare(
+    `UPDATE customer_orders SET status = 'expired' WHERE status = 'open' AND expires_at <= ?`,
+  ).run(nowIso);
   db.prepare("DELETE FROM inbound_messages WHERE received_at < ?").run(cutoffIso);
   db.prepare("DELETE FROM channel_outbox WHERE created_at < ?").run(cutoffIso);
   db.prepare(
     `DELETE FROM customer_sessions
      WHERE updated_at < ?
-       AND id NOT IN (SELECT session_id FROM customer_orders WHERE status = 'open')`,
-  ).run(cutoffIso);
+       AND id NOT IN (
+         SELECT session_id FROM customer_orders
+         WHERE status = 'open' AND expires_at > ?
+       )`,
+  ).run(cutoffIso, nowIso);
 }
 
 export function countCustomerSessions(): number {
@@ -476,6 +498,20 @@ export function countCustomerSessions(): number {
 
 export function countInboundMessages(): number {
   const row = openDb().prepare("SELECT COUNT(*) AS n FROM inbound_messages").get() as { n: number };
+  return Number(row.n);
+}
+
+export function countInboundForSession(sessionId: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM inbound_messages WHERE session_id = ?")
+    .get(sessionId) as { n: number };
+  return Number(row.n);
+}
+
+export function countInboundForClient(clientKey: string): number {
+  const row = openDb()
+    .prepare("SELECT COUNT(*) AS n FROM inbound_messages WHERE client_key = ?")
+    .get(clientKey) as { n: number };
   return Number(row.n);
 }
 

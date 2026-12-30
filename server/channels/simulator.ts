@@ -19,6 +19,7 @@ export async function postSimulatorMessage(input: {
   messageId: string;
   text: string;
   publicOrigin: string;
+  clientKey?: string;
 }) {
   const session = requireSimulatorSession(input.sessionId);
   return handleInboundText({
@@ -27,6 +28,7 @@ export async function postSimulatorMessage(input: {
     messageId: input.messageId,
     text: input.text,
     publicOrigin: input.publicOrigin,
+    clientKey: input.clientKey,
   });
 }
 

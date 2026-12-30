@@ -240,6 +240,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
         messageId: String(body.message_id || ""),
         text: String(body.text || "").slice(0, 500),
         publicOrigin: requestOrigin(req),
+        clientKey: clientKey(req),
       });
       return json(res, 200, result);
     } catch (err) {

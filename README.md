@@ -69,5 +69,7 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio.
 | `CHISPAZO_AI_TIMEOUT_MS` | Tiempo máximo de una llamada al modelo |
 | `CHISPAZO_AI_SESSION_LIMIT` | Llamadas al modelo por sesión en la ventana |
 | `CHISPAZO_PUBLIC_RETENTION_MS` | Tiempo que se conservan sesiones inactivas, ids de mensaje y bandeja. Vacío = 86400000 |
+| `CHISPAZO_MAX_INBOUND_PER_SESSION` | Ids de mensaje guardados por sesión. Vacío = 200 |
+| `CHISPAZO_MAX_INBOUND_PER_CLIENT` | Ids de mensaje guardados por IP del simulador o teléfono de WhatsApp. Vacío = 800 |
 
 Explorador: [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).

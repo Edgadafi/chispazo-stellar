@@ -29,7 +29,9 @@ async function deliver(channel: ChannelName, peerId: string, sessionId: string, 
   }
 }
 
-export async function handleInboundText(input: InboundText & { publicOrigin: string }): Promise<{
+export async function handleInboundText(
+  input: InboundText & { publicOrigin: string; clientKey?: string },
+): Promise<{
   duplicate: boolean;
   sessionId: string;
   replies: OutboundMessage | null;
@@ -42,7 +44,8 @@ export async function handleInboundText(input: InboundText & { publicOrigin: str
   if (!takeLimit(`msg:${session.id}`, publicLimits().messagesPerSession)) {
     throw new Error("rate_limited");
   }
-  if (!claimInbound(input.messageId, input.channel)) {
+  const clientKey = input.clientKey || (input.channel === "whatsapp" ? `wa:${input.peerId}` : undefined);
+  if (!claimInbound(input.messageId, input.channel, session.id, clientKey)) {
     return { duplicate: true, sessionId: session.id, replies: null };
   }
   const turn = await handleCustomerTurn({

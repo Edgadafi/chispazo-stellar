@@ -27,6 +27,8 @@ export function publicLimits() {
     publicRelayerMax: envInt("CHISPAZO_PUBLIC_RELAYER_MAX", 2),
     maxSessions: envInt("CHISPAZO_MAX_SESSIONS", 200),
     maxInbound: envInt("CHISPAZO_MAX_INBOUND", 5000),
+    maxInboundPerSession: envInt("CHISPAZO_MAX_INBOUND_PER_SESSION", 200),
+    maxInboundPerClient: envInt("CHISPAZO_MAX_INBOUND_PER_CLIENT", 800),
     maxOutboxPerSession: envInt("CHISPAZO_MAX_OUTBOX", 200),
     retentionMs: envInt("CHISPAZO_PUBLIC_RETENTION_MS", 24 * 60 * 60 * 1000),
   };

@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import {
   countCustomerSessions,
+  countInboundForClient,
+  countInboundForSession,
   countInboundMessages,
   countOutbox,
   inboundMessageSeen,
@@ -34,13 +36,23 @@ export function inboundAlreadyClaimed(messageId: string, channel: ChannelName): 
   return inboundMessageSeen(stored);
 }
 
-export function claimInbound(messageId: string, channel: ChannelName): boolean {
+export function claimInbound(
+  messageId: string,
+  channel: ChannelName,
+  sessionId: string,
+  clientKey?: string,
+): boolean {
   const stored = inboundKey(messageId, channel);
   if (!stored) return false;
   pruneExpiredPublicRows();
   if (inboundMessageSeen(stored)) return false;
-  if (countInboundMessages() >= publicLimits().maxInbound) throw new Error("rate_limited");
-  return rememberInboundMessage(stored, channel);
+  const limits = publicLimits();
+  if (countInboundForSession(sessionId) >= limits.maxInboundPerSession) throw new Error("rate_limited");
+  if (clientKey && countInboundForClient(clientKey) >= limits.maxInboundPerClient) {
+    throw new Error("rate_limited");
+  }
+  if (countInboundMessages() >= limits.maxInbound) throw new Error("rate_limited");
+  return rememberInboundMessage(stored, channel, sessionId, clientKey ?? null);
 }
 
 export function loadOrCreateSession(channel: ChannelName, peerId: string): CustomerSession {
