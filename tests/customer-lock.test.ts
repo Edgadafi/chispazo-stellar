@@ -13,7 +13,7 @@ process.env.CHISPAZO_SESSION_LIMIT = "20";
 process.env.CHISPAZO_MESSAGE_LIMIT = "2";
 process.env.CHISPAZO_MAX_SESSIONS = "2";
 process.env.CHISPAZO_MAX_INBOUND = "3";
-process.env.CHISPAZO_PUBLIC_RETENTION_MS = "80";
+process.env.CHISPAZO_PUBLIC_RETENTION_MS = "500";
 process.env.OPENAI_API_KEY = "";
 process.env.CHISPAZO_AI_API_KEY = "";
 
@@ -47,6 +47,7 @@ const first = await openSession();
 assert.equal(first.status, 200);
 const session = (await first.json()) as { session_id: string };
 assert.equal((await openSession()).status, 200);
+await new Promise((resolve) => setTimeout(resolve, 120));
 assert.equal((await openSession()).status, 429);
 assert.equal(countCustomerSessions(), 2);
 
@@ -64,7 +65,7 @@ assert.equal(countInboundMessages(), 2);
 assert.equal((await say("carrito", "lock-3")).status, 429);
 assert.equal(countInboundMessages(), 2);
 
-await new Promise((resolve) => setTimeout(resolve, 120));
+await new Promise((resolve) => setTimeout(resolve, 650));
 const revived = await openSession();
 assert.equal(revived.status, 200);
 assert.equal(countCustomerSessions() <= 2, true);

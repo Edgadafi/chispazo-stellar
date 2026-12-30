@@ -17,7 +17,7 @@ process.env.CHISPAZO_MAX_SESSIONS = "2";
 process.env.CHISPAZO_MAX_INBOUND = "50";
 process.env.CHISPAZO_MAX_INBOUND_PER_SESSION = "20";
 process.env.CHISPAZO_MAX_INBOUND_PER_CLIENT = "40";
-process.env.CHISPAZO_PUBLIC_RETENTION_MS = "80";
+process.env.CHISPAZO_PUBLIC_RETENTION_MS = "500";
 process.env.CHISPAZO_CHARGE_TTL_SECONDS = "1";
 process.env.OPENAI_API_KEY = "";
 process.env.CHISPAZO_AI_API_KEY = "";
@@ -68,6 +68,7 @@ const sessionA = (await first.json()) as { session_id: string };
 const second = await openSession();
 assert.equal(second.status, 200);
 const sessionB = (await second.json()) as { session_id: string };
+await new Promise((resolve) => setTimeout(resolve, 120));
 assert.equal((await openSession()).status, 429);
 assert.equal(countCustomerSessions(), 2);
 
