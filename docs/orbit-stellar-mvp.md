@@ -48,9 +48,15 @@ npm run setup:testnet
 
 La pantalla de demo se sirve en `/` con `npm start`.
 
+## Bot de cobro
+
+`server/bots/customer.ts` muestra un catálogo corto, arma el pedido y calcula el total en el servidor. El QR y la liga abren `/pagar/:id`. Esa página muestra el vencimiento y un botón para simular el pago. Al confirmarse, el bot avisa al cliente y manda el recibo.
+
+`/cliente` es el simulador tipo WhatsApp. `/webhooks/whatsapp` atiende Cloud API cuando hay token, número, secreto y verify token. El webhook exige `X-Hub-Signature-256` y descarta mensajes repetidos. Sin credenciales la demo usa solo el simulador. Nombres y teléfonos no van a la cadena.
+
 ## Pendiente después de esta base
 
-- Bot de cobro, asistente del comercio y agente ChIspA.
+- Asistente del comercio y agente ChIspA.
 - Recibos verificables en `/verificar/:id`.
 - Conectar un feed de cotización real si existe para testnet.
 - Pasar Etherfuse a `live` solo con URL y credencial reales.

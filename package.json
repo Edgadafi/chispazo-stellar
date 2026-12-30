@@ -11,15 +11,17 @@
     "dev": "tsx watch server/index.ts",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/stellar-flow.test.ts && tsx tests/relayer-queue.test.ts && tsx tests/write-auth.test.ts && tsx tests/relayer-pending.test.ts && tsx tests/setup-env-mode.test.ts",
+    "test": "tsx tests/stellar-flow.test.ts && tsx tests/relayer-queue.test.ts && tsx tests/write-auth.test.ts && tsx tests/relayer-pending.test.ts && tsx tests/setup-env-mode.test.ts && tsx tests/customer-bot.test.ts",
     "test:contract": "cargo test -p chispazo_stellar",
     "setup:testnet": "tsx server/setup-testnet.ts"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^17.5.0"
+    "@stellar/stellar-sdk": "^17.5.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@types/qrcode": "^1.5.6",
     "tsx": "^4.23.15",
     "typescript": "^5.9.0"
   }

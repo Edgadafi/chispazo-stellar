@@ -5,22 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Chispazo · Cuentas por cobrar en Stellar Testnet</title>
   <link rel="stylesheet" href="/styles.css" />
-  <style>
-    body { margin: 0; background: #0b3b2d; color: #fff8e7; font-family: "DM Sans", sans-serif; }
-    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
-    h1 { font-size: 28px; line-height: 1.15; }
-    label { display: block; margin-top: 12px; }
-    input, button { font: inherit; }
-    input { width: 100%; box-sizing: border-box; padding: 10px; margin-top: 4px; }
-    button { margin-top: 12px; padding: 10px 14px; cursor: pointer; background: #ffc629; color: #06281f; border: 0; }
-    button:focus, input:focus, a:focus { outline: 2px solid #ffc629; outline-offset: 2px; }
-    .card { background: #06281f; padding: 16px; margin-top: 16px; }
-    .muted { color: #d7c7a1; }
-    a { color: #ffc629; }
-  </style>
 </head>
 <body>
-  <main>
+  <main class="wrap">
+    <nav class="topnav" aria-label="Secciones">
+      <a href="/" aria-current="page">Comercio</a>
+      <a href="/cliente">Cliente</a>
+    </nav>
     <p class="muted">Demo de hackathon. El pagador no usa wallet ni paga gas.</p>
     <h1>Cuenta por cobrar en MXN</h1>
     <p>Emite la venta, simula el pago del banco y separa la reserva fiscal estimada de la tesorería. El registro en Stellar Testnet aparece cuando el contrato está desplegado y el relayer confirma cada llamada.</p>
