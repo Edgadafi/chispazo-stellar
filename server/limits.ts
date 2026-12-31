@@ -1,11 +1,10 @@
 /**
  * Topes de las rutas públicas del cliente.
  * Evitan que un visitante llene SQLite, el relayer o la cuota del modelo.
+ * Los contadores viven en SQLite para que no se reinicien en cada instancia.
  */
 
-type Window = { count: number; resetAt: number };
-
-const windows = new Map<string, Window>();
+import { openDb } from "./db.js";
 
 function envInt(name: string, fallback: number): number {
   const raw = Number(process.env[name] || "");
@@ -41,28 +40,41 @@ export function retentionCutoff(now = Date.now()): string {
 }
 
 export function takeLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {
+  const conn = openDb();
   const now = Date.now();
-  const current = windows.get(key);
-  if (!current || current.resetAt <= now) {
-    windows.set(key, { count: 1, resetAt: now + windowMs });
+  const current = conn.prepare("SELECT count, reset_at FROM rate_windows WHERE key = ?").get(key) as
+    | { count: number; reset_at: number }
+    | undefined;
+  if (!current || current.reset_at <= now) {
+    conn
+      .prepare(
+        `INSERT INTO rate_windows (key, count, reset_at) VALUES (?, 1, ?)
+         ON CONFLICT(key) DO UPDATE SET count = 1, reset_at = excluded.reset_at`,
+      )
+      .run(key, now + windowMs);
     return true;
   }
   if (current.count >= max) return false;
-  current.count += 1;
+  conn.prepare("UPDATE rate_windows SET count = count + 1 WHERE key = ?").run(key);
   return true;
 }
 
 export function resetLimits() {
-  windows.clear();
+  openDb().exec("DELETE FROM rate_windows");
+}
+
+function headerValue(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.split(",")[0]?.trim() || "";
 }
 
 export function clientKey(req: {
   socket?: { remoteAddress?: string | null };
   headers?: { [key: string]: string | string[] | undefined };
 }): string {
-  const forwarded = req.headers?.["x-forwarded-for"];
-  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  const first = raw?.split(",")[0]?.trim();
-  if (first) return first.replace(/^::ffff:/, "");
+  if (process.env.VERCEL) {
+    const forwarded = headerValue(req.headers?.["x-forwarded-for"]) || headerValue(req.headers?.["x-real-ip"]);
+    if (forwarded) return forwarded.replace(/^::ffff:/, "");
+  }
   return (req.socket?.remoteAddress || "unknown").replace(/^::ffff:/, "");
 }

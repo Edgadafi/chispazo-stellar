@@ -60,6 +60,11 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS rate_windows (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      reset_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS receivables (
       id TEXT PRIMARY KEY,
       merchant_ref TEXT NOT NULL,

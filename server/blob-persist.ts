@@ -10,7 +10,9 @@ import { closeDb, openDb } from "./db.js";
 const DB_BLOB = "chispa/demo.sqlite";
 const LOCK_BLOB = "chispa/demo.lock";
 const LOCAL_DB = "/tmp/chispazo-demo.sqlite";
-const LOCK_MS = 25_000;
+const LOCK_MS = 90_000;
+const LOCK_WAIT_MS = 70_000;
+const LOCK_RENEW_MS = 10_000;
 
 type LockBody = { holder: string; expires: number };
 
@@ -56,14 +58,17 @@ function fileDigest(path: string): string {
 }
 
 async function acquireLock(holder: string): Promise<{ etag: string }> {
-  for (let i = 0; i < 40; i++) {
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  let i = 0;
+  while (Date.now() < deadline) {
     const current = await readBlob(LOCK_BLOB);
     const now = Date.now();
     if (current) {
       try {
         const parsed = JSON.parse(current.bytes.toString("utf8")) as LockBody;
         if (parsed.expires > now && parsed.holder !== holder) {
-          await sleep(80 + i * 20);
+          await sleep(80 + Math.min(i, 20) * 20);
+          i += 1;
           continue;
         }
       } catch {
@@ -81,12 +86,26 @@ async function acquireLock(holder: string): Promise<{ etag: string }> {
     } catch (err) {
       if (!isLockWriteConflict(err)) {
         const raced = current ? null : await readBlob(LOCK_BLOB);
-        if (!raced && i > 36) throw err;
+        if (!raced && Date.now() + 1_000 >= deadline) throw err;
       }
     }
-    await sleep(80 + i * 20);
+    await sleep(80 + Math.min(i, 20) * 20);
+    i += 1;
   }
   throw new Error("blob_lock_timeout");
+}
+
+async function renewLock(holder: string): Promise<void> {
+  const current = await readBlob(LOCK_BLOB);
+  if (!current) throw new Error("blob_lock_lost");
+  const parsed = JSON.parse(current.bytes.toString("utf8")) as LockBody;
+  if (parsed.holder !== holder) throw new Error("blob_lock_lost");
+  const body = JSON.stringify({ holder, expires: Date.now() + LOCK_MS } satisfies LockBody);
+  await writeBlob(LOCK_BLOB, body, { etag: current.etag });
+  const written = await readBlob(LOCK_BLOB);
+  if (!written) throw new Error("blob_lock_lost");
+  const next = JSON.parse(written.bytes.toString("utf8")) as LockBody;
+  if (next.holder !== holder) throw new Error("blob_lock_lost");
 }
 
 async function releaseLock(holder: string) {
@@ -144,12 +163,21 @@ export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
 async function runLocked<T>(work: () => Promise<T>): Promise<T> {
   const holder = randomBytes(8).toString("hex");
   await acquireLock(holder);
+  let lost = false;
+  const renew = setInterval(() => {
+    void renewLock(holder).catch(() => {
+      lost = true;
+    });
+  }, LOCK_RENEW_MS);
   try {
     const pulled = await pullDb();
     const result = await work();
+    if (lost) throw new Error("blob_lock_lost");
+    await renewLock(holder);
     await pushDb(pulled.digest, pulled.etag);
     return result;
   } finally {
+    clearInterval(renew);
     await releaseLock(holder);
   }
 }
