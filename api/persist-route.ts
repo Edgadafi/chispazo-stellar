@@ -16,6 +16,8 @@ const STATIC_PATHS = new Set([
   "/i18n.js",
   "/styles.css",
   "/logo.svg",
+  "/logo-chrome.png",
+  "/logo-chrome-light.png",
 ]);
 
 const WRITE_GET = [

@@ -19,4 +19,5 @@
 - Language toggle sits at the top of each page. Spanish is the default. English is optional.
 - Toggle buttons keep 44px height, gold outline, visible focus, and `aria-pressed`.
 - The MVP name is exactly `CHI$PAZ0`. Show it with the logo on every user-facing page. Do not translate the name.
-- The logo uses 3D edges, circuit traces, and light flashes. Keep flashes subtle, and freeze them under `prefers-reduced-motion`.
+- Use the chrome lockup `/logo-chrome.png` as the header brand. Show the full square image, uncropped, large enough for the coin and the wordmark to read. Do not shrink it to a tiny badge.
+- Keep `/logo-chrome-light.png` as the light-background asset. The live demo stays on the dark lockup.

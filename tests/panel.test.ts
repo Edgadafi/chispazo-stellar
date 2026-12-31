@@ -32,7 +32,7 @@ const page = await fetch(`${base}/`);
 assert.equal(page.status, 200);
 const html = await page.text();
 assert.match(html, /CHI\$PAZ0/);
-assert.match(html, /\/logo\.svg/);
+assert.match(html, /\/logo-chrome\.png/);
 assert.match(html, /data-view="cliente"/);
 assert.match(html, /data-view="comercio"/);
 assert.match(html, /data-view="chispa"/);
@@ -50,7 +50,15 @@ const i18nText = await i18nJs.text();
 assert.match(i18nText, /CHI\$PAZ0/);
 assert.match(i18nText, /Español/);
 assert.match(html, /CHI\$PAZ0/);
-assert.match(html, /\/logo\.svg/);
+assert.match(html, /\/logo-chrome\.png/);
+
+const logo = await fetch(`${base}/logo-chrome.png`);
+assert.equal(logo.status, 200);
+assert.equal(logo.headers.get("content-type"), "image/png");
+
+const logoLight = await fetch(`${base}/logo-chrome-light.png`);
+assert.equal(logoLight.status, 200);
+assert.equal(logoLight.headers.get("content-type"), "image/png");
 
 const cliente = await fetch(`${base}/cliente`);
 assert.equal(cliente.status, 200);

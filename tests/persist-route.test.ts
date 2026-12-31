@@ -6,6 +6,8 @@ assert.equal(needsPersistedDb("GET", "/health"), false);
 assert.equal(needsPersistedDb("GET", "/pagar/ord_abc"), false);
 assert.equal(needsPersistedDb("GET", "/verificar/rx_abc"), false);
 assert.equal(needsPersistedDb("GET", "/cliente"), false);
+assert.equal(needsPersistedDb("GET", "/logo-chrome.png"), false);
+assert.equal(needsPersistedDb("GET", "/logo-chrome-light.png"), false);
 assert.equal(needsPersistedDb("GET", "/api/missing"), false);
 assert.equal(needsPersistedDb("GET", "/api/cliente/mensajes"), true);
 assert.equal(needsPersistedDb("GET", "/api/pagar/ord_abc"), true);
