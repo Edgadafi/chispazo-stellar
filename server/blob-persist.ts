@@ -2,7 +2,7 @@
  * Persistencia de la demo en Vercel Blob.
  * SQLite vive en /tmp durante la petición y el archivo se guarda fuera del filesystem efímero.
  */
-import { get, put, BlobError, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, head, put, BlobError, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { closeDb, openDb } from "./db.js";
@@ -24,11 +24,42 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function classifyBlobGet(
+  result: { statusCode: number; stream: unknown } | null,
+): "missing" | "ready" | "failed" {
+  if (!result) return "missing";
+  if (result.statusCode === 200 && result.stream) return "ready";
+  return "failed";
+}
+
+async function blobExists(pathname: string): Promise<boolean> {
+  try {
+    await head(pathname);
+    return true;
+  } catch (err) {
+    if (err instanceof BlobNotFoundError) return false;
+    throw err;
+  }
+}
+
 async function readBlob(pathname: string): Promise<{ bytes: Buffer; etag: string } | null> {
-  const result = await get(pathname, { access: "private", useCache: false });
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
-  const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
-  return { bytes, etag: result.blob.etag };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await get(pathname, { access: "private", useCache: false });
+    const kind = classifyBlobGet(result);
+    if (kind === "ready" && result?.statusCode === 200 && result.stream) {
+      const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
+      return { bytes, etag: result.blob.etag };
+    }
+    if (kind === "missing") {
+      if (await blobExists(pathname)) {
+        await sleep(40 + attempt * 40);
+        continue;
+      }
+      return null;
+    }
+    await sleep(40 + attempt * 40);
+  }
+  throw new Error("blob_read_failed");
 }
 
 async function writeBlob(
@@ -141,7 +172,8 @@ async function pushDb(before: string, etag?: string) {
     return;
   }
   const bytes = readFileSync(LOCAL_DB);
-  await writeBlob(DB_BLOB, bytes, etag ? { etag } : undefined);
+  if (etag) await writeBlob(DB_BLOB, bytes, { etag });
+  else await writeBlob(DB_BLOB, bytes, { createOnly: true });
   openDb(LOCAL_DB);
 }
 
