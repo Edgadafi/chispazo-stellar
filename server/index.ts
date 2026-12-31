@@ -232,7 +232,7 @@ async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
       }
     }
     if (path === "/api/cliente/mensajes") {
-      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
+      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
       try {
         const sessionId = url.searchParams.get("session_id") || "";
         const after = Number(url.searchParams.get("after") || "0");

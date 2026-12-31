@@ -39,6 +39,11 @@ export function requiresWriteAuth(method: string, pathname: string): boolean {
   return pathname.startsWith("/api/");
 }
 
+/** Lecturas del chat del cliente. No deben escribir el lock de Blob. */
+export function readsPersistedDb(method: string, pathname: string): boolean {
+  return method === "GET" && pathname === "/api/cliente/mensajes";
+}
+
 export function needsPersistedDb(method: string, pathname: string): boolean {
   if (method === "GET") {
     if (pathname === "/health" || pathname === "/webhooks/whatsapp") return false;
