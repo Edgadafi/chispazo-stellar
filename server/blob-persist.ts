@@ -2,7 +2,7 @@
  * Persistencia de la demo en Vercel Blob.
  * SQLite vive en /tmp durante la petición y el archivo se guarda fuera del filesystem efímero.
  */
-import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, put, BlobError, BlobPreconditionFailedError } from "@vercel/blob";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { closeDb, openDb } from "./db.js";
@@ -29,14 +29,25 @@ async function readBlob(pathname: string): Promise<{ bytes: Buffer; etag: string
   return { bytes, etag: result.blob.etag };
 }
 
-async function writeBlob(pathname: string, body: Buffer | string, etag?: string) {
+async function writeBlob(
+  pathname: string,
+  body: Buffer | string,
+  options?: { etag?: string; createOnly?: boolean },
+) {
+  const createOnly = Boolean(options?.createOnly);
   await put(pathname, body, {
     access: "private",
-    allowOverwrite: true,
+    allowOverwrite: !createOnly,
     addRandomSuffix: false,
     contentType: pathname.endsWith(".sqlite") ? "application/vnd.sqlite3" : "application/json",
-    ...(etag ? { ifMatch: etag } : {}),
+    ...(!createOnly && options?.etag ? { ifMatch: options.etag } : {}),
   });
+}
+
+function isLockWriteConflict(err: unknown): boolean {
+  if (err instanceof BlobPreconditionFailedError) return true;
+  if (!(err instanceof BlobError)) return false;
+  return /exist/i.test(err.message);
 }
 
 function fileDigest(path: string): string {
@@ -61,13 +72,17 @@ async function acquireLock(holder: string): Promise<{ etag: string }> {
     }
     const body = JSON.stringify({ holder, expires: now + LOCK_MS } satisfies LockBody);
     try {
-      await writeBlob(LOCK_BLOB, body, current?.etag);
+      if (current) await writeBlob(LOCK_BLOB, body, { etag: current.etag });
+      else await writeBlob(LOCK_BLOB, body, { createOnly: true });
       const written = await readBlob(LOCK_BLOB);
       if (!written) throw new Error("blob_lock_missing");
       const parsed = JSON.parse(written.bytes.toString("utf8")) as LockBody;
       if (parsed.holder === holder) return { etag: written.etag };
     } catch (err) {
-      if (!(err instanceof BlobPreconditionFailedError) && i > 36) throw err;
+      if (!isLockWriteConflict(err)) {
+        const raced = current ? null : await readBlob(LOCK_BLOB);
+        if (!raced && i > 36) throw err;
+      }
     }
     await sleep(80 + i * 20);
   }
@@ -80,7 +95,7 @@ async function releaseLock(holder: string) {
     if (!current) return;
     const parsed = JSON.parse(current.bytes.toString("utf8")) as LockBody;
     if (parsed.holder !== holder) return;
-    await writeBlob(LOCK_BLOB, JSON.stringify({ holder: "", expires: 0 }), current.etag);
+    await writeBlob(LOCK_BLOB, JSON.stringify({ holder: "", expires: 0 }), { etag: current.etag });
   } catch {
     /* el vencimiento del lock libera la siguiente petición */
   }
@@ -107,7 +122,7 @@ async function pushDb(before: string, etag?: string) {
     return;
   }
   const bytes = readFileSync(LOCAL_DB);
-  await writeBlob(DB_BLOB, bytes, etag);
+  await writeBlob(DB_BLOB, bytes, etag ? { etag } : undefined);
   openDb(LOCAL_DB);
 }
 

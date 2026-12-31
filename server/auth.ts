@@ -46,9 +46,7 @@ export function configureAllowedHosts(bindHost: string) {
 export function hostAllowed(header: string | string[] | undefined): boolean {
   const hostname = hostnameFromHostHeader(header);
   if (!hostname) return false;
-  if (allowedHosts.has(hostname)) return true;
-  if (process.env.VERCEL && hostname.endsWith(".vercel.app")) return true;
-  return false;
+  return allowedHosts.has(hostname);
 }
 
 export function loadTlsOptions(): { cert: Buffer; key: Buffer } | null {
