@@ -13,7 +13,7 @@
     { "source": "/cliente", "destination": "/cliente.html" },
     { "source": "/comercio", "destination": "/comercio.html" },
     { "source": "/chispa", "destination": "/chispa.html" },
-    { "source": "/pagar/:id", "destination": "/pagar.html" },
-    { "source": "/verificar/:id", "destination": "/verificar.html" }
+    { "source": "/pagar/:path*", "destination": "/pagar.html" },
+    { "source": "/verificar/:path*", "destination": "/verificar.html" }
   ]
 }
