@@ -10,7 +10,7 @@ export function restoreApiUrl(req: IncomingMessage) {
   if (!mapped) return;
   url.searchParams.delete("__path");
   const clean = mapped.replace(/^\/+/, "");
-  const path = clean === "health" || clean.startsWith("webhooks/")
+  const path = clean === "health" || clean.startsWith("webhooks/") || clean.startsWith("pagar/") || clean.startsWith("verificar/")
     ? `/${clean}`
     : `/api/${clean}`;
   const search = url.searchParams.toString();
