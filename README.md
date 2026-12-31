@@ -8,7 +8,7 @@ Está pensado para un comercio en México que cobra en pesos: el cliente pide, p
 
 El pagador no instala wallet ni paga gas. La demo no mueve pesos reales. En cadena solo se guardan hashes con sal, montos y estados.
 
-La demo pública corre en [https://chispazo-stellar.vercel.app](https://chispazo-stellar.vercel.app). El panel arranca en español y tiene un selector para la versión en inglés. Los jueces también pueden clonar el repositorio y correrla en local con la sección **How to run**.
+La demo pública corre en [https://chispazo-stellar.vercel.app](https://chispazo-stellar.vercel.app). El panel arranca en español y en tema oscuro, con selectores para la versión en inglés y el tema claro. Los jueces también pueden clonar el repositorio y correrla en local con la sección **How to run**.
 
 ## Qué incluye
 
@@ -19,7 +19,7 @@ La demo pública corre en [https://chispazo-stellar.vercel.app](https://chispazo
 - Reserva fiscal estimada sobre el total con IVA incluido: `total * 16 / 116`
 - Cotización con respaldo `simulated_fallback`
 - Adaptador Etherfuse `live` o `testnet_sim`
-- Panel único en `/` con las vistas Cliente, Comercio y ChIspA, y selector de idioma español/inglés
+- Panel único en `/` con las vistas Cliente, Comercio y ChIspA, selector de idioma español/inglés y selector de tema oscuro/claro
 - Bot de cobro, página `/pagar/:id` y adaptador de WhatsApp Cloud API
 - Asistente del comercio con recibos verificables, CFDI de prueba y reportes
 - Agente ChIspA con allowance de la tesorería, pago al proveedor de prueba y reporte de gastos

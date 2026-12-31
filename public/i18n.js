@@ -1,10 +1,14 @@
 const STORAGE_KEY = "chispa_lang";
+const THEME_KEY = "chispa_theme";
 
 const DICT = {
   es: {
     "lang.label": "Idioma",
     "lang.es": "Español",
     "lang.en": "English",
+    "theme.label": "Tema",
+    "theme.dark": "Oscuro",
+    "theme.light": "Claro",
     "nav.panel": "Panel",
     "nav.merchant": "Asistente",
     "nav.customer": "Cliente",
@@ -132,6 +136,9 @@ const DICT = {
     "lang.label": "Language",
     "lang.es": "Español",
     "lang.en": "English",
+    "theme.label": "Theme",
+    "theme.dark": "Dark",
+    "theme.light": "Light",
     "nav.panel": "Panel",
     "nav.merchant": "Assistant",
     "nav.customer": "Customer",
@@ -327,6 +334,70 @@ export function applyI18n(root = document) {
     const selected = btn.dataset.lang === lang;
     btn.setAttribute("aria-pressed", selected ? "true" : "false");
   }
+  const theme = currentTheme();
+  for (const btn of root.querySelectorAll("[data-theme-choice]")) {
+    const selected = btn.dataset.themeChoice === theme;
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+}
+
+export function currentTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+export function applyTheme(theme = currentTheme()) {
+  const next = theme === "light" ? "light" : "dark";
+  if (next === "light") document.documentElement.dataset.theme = "light";
+  else delete document.documentElement.dataset.theme;
+  for (const btn of document.querySelectorAll("[data-theme-choice]")) {
+    const selected = btn.dataset.themeChoice === next;
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+}
+
+function ensureToolbar() {
+  let toolbar = document.querySelector(".toolbar");
+  if (toolbar) return toolbar;
+  toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  const main = document.querySelector("main");
+  const brand = main?.querySelector(".site-brand");
+  if (brand) brand.after(toolbar);
+  else main?.prepend(toolbar);
+  return toolbar;
+}
+
+export function mountThemeToggle() {
+  applyTheme();
+  if (document.querySelector(".theme-toggle")) {
+    applyI18n();
+    return;
+  }
+  const bar = document.createElement("div");
+  bar.className = "theme-toggle";
+  bar.setAttribute("role", "group");
+  bar.dataset.i18nAria = "theme.label";
+  bar.innerHTML = `
+    <button type="button" data-theme-choice="dark" data-i18n="theme.dark" aria-pressed="true">Oscuro</button>
+    <button type="button" data-theme-choice="light" data-i18n="theme.light" aria-pressed="false">Claro</button>
+  `;
+  ensureToolbar().prepend(bar);
+  bar.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-theme-choice]");
+    if (!btn) return;
+    const next = btn.dataset.themeChoice === "light" ? "light" : "dark";
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* private mode still switches for this page */
+    }
+    applyTheme(next);
+  });
+  applyI18n();
 }
 
 export function mountLangToggle() {
@@ -342,10 +413,7 @@ export function mountLangToggle() {
     <button type="button" data-lang="es" aria-pressed="true">Español</button>
     <button type="button" data-lang="en" aria-pressed="false">English</button>
   `;
-  const main = document.querySelector("main");
-  const brand = main?.querySelector(".site-brand");
-  if (brand) brand.after(bar);
-  else main?.prepend(bar);
+  ensureToolbar().append(bar);
   bar.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-lang]");
     if (!btn) return;
@@ -356,4 +424,5 @@ export function mountLangToggle() {
   applyI18n();
 }
 
+mountThemeToggle();
 mountLangToggle();

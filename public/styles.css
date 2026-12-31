@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
 
 :root {
+  color-scheme: dark;
   --color-primary: #f59e0b;
   --color-on-primary: #0f172a;
   --color-secondary: #fbbf24;
@@ -14,11 +15,36 @@
   --color-border: #334155;
   --color-destructive: #ef4444;
   --color-ring: #f59e0b;
+  --color-link: #f59e0b;
+  --color-ok: #86efac;
+  --color-bad: #fca5a5;
+  --color-bubble-me: #3f3a1d;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 32px;
   --radius: 8px;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-primary: #f59e0b;
+  --color-on-primary: #0f172a;
+  --color-secondary: #b45309;
+  --color-accent: #6d28d9;
+  --color-on-accent: #ffffff;
+  --color-background: #f4f6f8;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-muted: #e8edf2;
+  --color-muted-foreground: #334155;
+  --color-border: #64748b;
+  --color-destructive: #b91c1c;
+  --color-ring: #92400e;
+  --color-link: #92400e;
+  --color-ok: #166534;
+  --color-bad: #b91c1c;
+  --color-bubble-me: #fde68a;
 }
 
 * { box-sizing: border-box; }
@@ -35,7 +61,7 @@ html, body {
   line-height: 1.5;
 }
 
-a { color: var(--color-primary); }
+a { color: var(--color-link); }
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;
@@ -66,6 +92,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   background: transparent;
 }
 
+.site-brand .brand-lockup-light { display: none; }
+
+html[data-theme="light"] .site-brand .brand-lockup-dark { display: none; }
+
+html[data-theme="light"] .site-brand .brand-lockup-light { display: block; }
+
 .brand-tagline {
   margin: 0;
   color: var(--color-foreground);
@@ -81,25 +113,38 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   margin-bottom: 24px;
 }
 
-.lang-toggle {
+.toolbar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 8px;
-  justify-content: flex-end;
   margin-bottom: 16px;
 }
 
+.theme-toggle,
+.lang-toggle {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+.lang-toggle { margin-left: auto; }
+
+.theme-toggle button,
 .lang-toggle button {
   margin-top: 0;
   min-height: 44px;
   background: transparent;
-  color: var(--color-primary);
-  border: 2px solid var(--color-primary);
+  color: var(--color-link);
+  border: 2px solid var(--color-link);
   cursor: pointer;
 }
 
+.theme-toggle button[aria-pressed="true"],
 .lang-toggle button[aria-pressed="true"] {
   background: var(--color-primary);
   color: var(--color-on-primary);
+  border-color: var(--color-primary);
 }
 
 .card {
@@ -150,8 +195,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-secondary {
   background: transparent;
-  color: var(--color-primary);
-  border: 2px solid var(--color-primary);
+  color: var(--color-link);
+  border: 2px solid var(--color-link);
 }
 
 h2 {
@@ -191,10 +236,10 @@ pre {
   word-break: break-word;
 }
 
-.bubble a { color: var(--color-primary); }
+.bubble a { color: var(--color-link); }
 
 .bubble.bot { align-self: flex-start; background: var(--color-card); }
-.bubble.me { align-self: flex-end; background: #3f3a1d; color: var(--color-foreground); }
+.bubble.me { align-self: flex-end; background: var(--color-bubble-me); color: var(--color-foreground); }
 
 .bubble img {
   display: block;
@@ -237,13 +282,14 @@ pre {
 .tab {
   margin-top: 0;
   background: transparent;
-  color: var(--color-primary);
-  border: 2px solid var(--color-primary);
+  color: var(--color-link);
+  border: 2px solid var(--color-link);
 }
 
 .tab[aria-selected="true"] {
   background: var(--color-primary);
   color: var(--color-on-primary);
+  border-color: var(--color-primary);
 }
 
 .view { margin-top: 16px; }
@@ -256,8 +302,8 @@ pre {
   margin: 8px 0;
 }
 
-.status-ok { color: #86efac; }
-.status-bad { color: #fca5a5; }
+.status-ok { color: var(--color-ok); }
+.status-bad { color: var(--color-bad); }
 
 @media (max-width: 768px) {
   .wrap { width: min(880px, calc(100% - 24px)); }
