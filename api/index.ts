@@ -7,6 +7,7 @@ import { configureVercelAuth } from "../server/auth.js";
 import { withPersistedDb } from "../server/blob-persist.js";
 import { handle } from "../server/index.js";
 import { holdHttpResponse } from "./hold-response.js";
+import { needsPersistedDb } from "./persist-route.js";
 import { restoreApiUrl } from "./restore-url.js";
 
 let ready = false;
@@ -25,7 +26,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     boot();
     restoreApiUrl(req);
-    await withPersistedDb(() => handle(req, res));
+    const url = new URL(req.url || "/", "http://localhost");
+    if (needsPersistedDb(req.method || "GET", url.pathname)) {
+      await withPersistedDb(() => handle(req, res));
+    } else {
+      await handle(req, res);
+    }
     held.flush();
   } catch (err) {
     held.discard();

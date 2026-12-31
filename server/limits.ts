@@ -26,6 +26,7 @@ export function publicLimits() {
     modelGlobal: envInt("CHISPAZO_AI_GLOBAL_LIMIT", 40),
     modelTimeoutMs: envInt("CHISPAZO_AI_TIMEOUT_MS", 4000),
     publicRelayerMax: envInt("CHISPAZO_PUBLIC_RELAYER_MAX", 2),
+    publicReadsPerIp: envInt("CHISPAZO_PUBLIC_READ_LIMIT", 600),
     maxSessions: envInt("CHISPAZO_MAX_SESSIONS", 200),
     maxInbound: envInt("CHISPAZO_MAX_INBOUND", 5000),
     maxInboundPerSession: envInt("CHISPAZO_MAX_INBOUND_PER_SESSION", 200),
@@ -59,8 +60,23 @@ export function takeLimit(key: string, max: number, windowMs = publicLimits().wi
   return true;
 }
 
+const memoryWindows = new Map<string, { count: number; resetAt: number }>();
+
+export function takeMemoryLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {
+  const now = Date.now();
+  const current = memoryWindows.get(key);
+  if (!current || current.resetAt <= now) {
+    memoryWindows.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (current.count >= max) return false;
+  current.count += 1;
+  return true;
+}
+
 export function resetLimits() {
   openDb().exec("DELETE FROM rate_windows");
+  memoryWindows.clear();
 }
 
 function headerValue(value: string | string[] | undefined): string {

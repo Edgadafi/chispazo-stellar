@@ -152,6 +152,7 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio. `setup:t
 | `CHISPAZO_CHECKOUT_LIMIT` | Cobros por sesión en la ventana |
 | `CHISPAZO_PAY_LIMIT` | Intentos de pago por cliente en la ventana |
 | `CHISPAZO_PUBLIC_RELAYER_MAX` | Escrituras públicas simultáneas en la cola del relayer |
+| `CHISPAZO_PUBLIC_READ_LIMIT` | Lecturas públicas por IP en la ventana: health, páginas de cobro y sondeo |
 | `CHISPAZO_AI_TIMEOUT_MS` | Tiempo máximo de una llamada al modelo |
 | `CHISPAZO_AI_SESSION_LIMIT` | Llamadas al modelo por sesión en la ventana |
 | `CHISPAZO_AI_GLOBAL_LIMIT` | Llamadas al modelo globales en la ventana |
