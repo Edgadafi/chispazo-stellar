@@ -1,6 +1,6 @@
 # Panel Page Overrides
 
-> **PROJECT:** ChIspA
+> **PROJECT:** CHI$PAZ0
 > **Generated:** 2026-12-30
 > **Page Type:** Unified demo panel
 
@@ -18,3 +18,5 @@
 - Dedicated routes `/cliente`, `/comercio`, and `/chispa` stay available.
 - Language toggle sits at the top of each page. Spanish is the default. English is optional.
 - Toggle buttons keep 44px height, gold outline, visible focus, and `aria-pressed`.
+- The MVP name is exactly `CHI$PAZ0`. Show it with the logo on every user-facing page. Do not translate the name.
+- The logo uses 3D edges, circuit traces, and light flashes. Keep flashes subtle, and freeze them under `prefers-reduced-motion`.

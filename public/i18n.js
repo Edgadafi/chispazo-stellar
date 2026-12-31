@@ -12,7 +12,7 @@ const DICT = {
     "nav.back": "Volver al chat",
     "nav.sections": "Secciones",
     "panel.kicker": "Demo de hackathon en Stellar Testnet. El pagador no usa wallet ni paga gas. WhatsApp, el pago bancario y el CFDI de prueba pueden correr en modo demo.",
-    "panel.title": "Panel ChIspA",
+    "panel.title": "CHI$PAZ0",
     "panel.lead": "Un solo panel con las tres vistas: el cliente pide y paga, el comercio ve recibos y reportes, y ChIspA propone el reabasto.",
     "token.label": "Token de escritura",
     "token.help": "El comercio y ChIspA usan este token. En loopback el servidor lo imprime al arrancar. No se muestra en esta página.",
@@ -102,12 +102,12 @@ const DICT = {
     "verify.chain": "Cadena: {status}",
     "verify.pdf": "Descargar PDF",
     "verify.expert": "Ver en Stellar Expert",
-    "doc.panel": "ChIspA · Panel de demo",
-    "doc.customer": "ChIspA · Cliente",
-    "doc.merchant": "ChIspA · Asistente del comercio",
-    "doc.chispa": "ChIspA · Agente con wallet",
-    "doc.pay": "ChIspA · Pagar",
-    "doc.verify": "ChIspA · Verificar recibo",
+    "doc.panel": "CHI$PAZ0 · Panel de demo",
+    "doc.customer": "CHI$PAZ0 · Cliente",
+    "doc.merchant": "CHI$PAZ0 · Asistente del comercio",
+    "doc.chispa": "CHI$PAZ0 · Agente con wallet",
+    "doc.pay": "CHI$PAZ0 · Pagar",
+    "doc.verify": "CHI$PAZ0 · Verificar recibo",
     "item.cafe": "Café de olla",
     "item.concha": "Concha",
     "item.jamaica": "Agua de jamaica",
@@ -139,7 +139,7 @@ const DICT = {
     "nav.back": "Back to chat",
     "nav.sections": "Sections",
     "panel.kicker": "Hackathon demo on Stellar Testnet. The payer does not use a wallet or pay gas. WhatsApp, the bank payment, and the sample CFDI can run in demo mode.",
-    "panel.title": "ChIspA panel",
+    "panel.title": "CHI$PAZ0",
     "panel.lead": "One panel with three views: the customer orders and pays, the merchant sees receipts and reports, and ChIspA proposes restocking.",
     "token.label": "Write token",
     "token.help": "The merchant and ChIspA use this token. On loopback the server prints it at startup. It is not shown on this page.",
@@ -229,12 +229,12 @@ const DICT = {
     "verify.chain": "Chain: {status}",
     "verify.pdf": "Download PDF",
     "verify.expert": "View on Stellar Expert",
-    "doc.panel": "ChIspA · Demo panel",
-    "doc.customer": "ChIspA · Customer",
-    "doc.merchant": "ChIspA · Merchant assistant",
-    "doc.chispa": "ChIspA · Agent with wallet",
-    "doc.pay": "ChIspA · Pay",
-    "doc.verify": "ChIspA · Verify receipt",
+    "doc.panel": "CHI$PAZ0 · Demo panel",
+    "doc.customer": "CHI$PAZ0 · Customer",
+    "doc.merchant": "CHI$PAZ0 · Merchant assistant",
+    "doc.chispa": "CHI$PAZ0 · Agent with wallet",
+    "doc.pay": "CHI$PAZ0 · Pay",
+    "doc.verify": "CHI$PAZ0 · Verify receipt",
     "item.cafe": "Pot coffee",
     "item.concha": "Concha",
     "item.jamaica": "Hibiscus water",
@@ -343,7 +343,9 @@ export function mountLangToggle() {
     <button type="button" data-lang="en" aria-pressed="false">English</button>
   `;
   const main = document.querySelector("main");
-  main?.prepend(bar);
+  const brand = main?.querySelector(".site-brand");
+  if (brand) brand.after(bar);
+  else main?.prepend(bar);
   bar.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-lang]");
     if (!btn) return;
