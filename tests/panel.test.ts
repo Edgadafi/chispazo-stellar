@@ -67,6 +67,12 @@ const css = await styles.text();
 assert.match(css, /html\[data-theme="light"\]/);
 assert.match(css, /--color-background: #f4f6f8/);
 assert.match(css, /--color-link: #92400e/);
+assert.match(css, /prefers-reduced-motion: reduce/);
+assert.match(css, /coin-catch-light/);
+assert.match(css, /orbit-return/);
+assert.match(html, /brand-lockup-stage/);
+assert.match(html, /brand-orbit-motion/);
+assert.doesNotMatch(html, /<h1[^>]*>CHI\$PAZ0<\/h1>/);
 
 const logo = await fetch(`${base}/logo-chrome.png`);
 assert.equal(logo.status, 200);

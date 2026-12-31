@@ -43,3 +43,4 @@
 ## Recommendations
 
 - Effects: Purposeful admin feedback and restrained transitions
+- Keep the same unboxed chrome lockup, LATAM line, coin highlight, and orbit cycle as the panel. Honor `prefers-reduced-motion` with the static lockup.
