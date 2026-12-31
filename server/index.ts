@@ -90,6 +90,11 @@ function text(res: ServerResponse, status: number, body: string, type = "text/pl
 }
 
 async function readRaw(req: IncomingMessage, max = MAX_BODY): Promise<Buffer> {
+  const cached = (req as IncomingMessage & { chispaRawBody?: Buffer }).chispaRawBody;
+  if (cached) {
+    if (cached.length > max) throw new Error("body_too_large");
+    return cached;
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {

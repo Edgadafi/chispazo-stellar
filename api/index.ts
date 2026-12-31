@@ -7,7 +7,7 @@ import { configureVercelAuth } from "../server/auth.js";
 import { withPersistedDb } from "../server/blob-persist.js";
 import { handle } from "../server/index.js";
 import { holdHttpResponse } from "./hold-response.js";
-import { needsPersistedDb } from "./persist-route.js";
+import { gateBeforePersist } from "./request-gate.js";
 import { restoreApiUrl } from "./restore-url.js";
 
 let ready = false;
@@ -26,12 +26,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     boot();
     restoreApiUrl(req);
-    const url = new URL(req.url || "/", "http://localhost");
-    if (needsPersistedDb(req.method || "GET", url.pathname)) {
-      await withPersistedDb(() => handle(req, res));
-    } else {
-      await handle(req, res);
+    const gate = await gateBeforePersist(req);
+    if (gate.action === "reject") {
+      held.discard();
+      res.writeHead(gate.status, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: gate.error }));
+      return;
     }
+    if (gate.action === "persist") await withPersistedDb(() => handle(req, res));
+    else await handle(req, res);
     held.flush();
   } catch (err) {
     held.discard();
