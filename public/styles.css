@@ -49,32 +49,29 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 .site-brand {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   margin-bottom: 16px;
 }
 
-.site-brand img {
-  width: 72px;
-  height: 72px;
-  flex: 0 0 auto;
-  filter: drop-shadow(3px 4px 0 #78350f);
-  animation: logo-flash 2.4s ease-in-out infinite;
+.site-brand .brand-lockup {
+  display: block;
+  width: min(280px, 72vw);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 704 / 717;
+  object-fit: contain;
+  object-position: left center;
+  background: transparent;
 }
 
-@keyframes logo-flash {
-  0%, 100% { filter: drop-shadow(3px 4px 0 #78350f) drop-shadow(0 0 0 transparent); }
-  45% { filter: drop-shadow(3px 4px 0 #78350f) drop-shadow(0 0 10px #fde68a); }
-  55% { filter: drop-shadow(3px 4px 0 #78350f) drop-shadow(0 0 2px #f8fafc); }
-}
-
-.brand-name {
+.brand-tagline {
   margin: 0;
-  color: var(--color-primary);
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
+  color: var(--color-foreground);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .topnav {
@@ -265,21 +262,12 @@ pre {
 @media (max-width: 768px) {
   .wrap { width: min(880px, calc(100% - 24px)); }
   .composer { grid-template-columns: 1fr; }
+  .site-brand .brand-lockup { width: min(240px, 78vw); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition: none !important;
     animation: none !important;
-  }
-
-  .logo-flash,
-  .logo-flash * {
-    animation: none !important;
-  }
-
-  .site-brand img {
-    animation: none;
-    filter: drop-shadow(3px 4px 0 #78350f);
   }
 }
