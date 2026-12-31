@@ -6,11 +6,17 @@
   <title>CHI$PAZ0 · Panel de demo</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/styles.css" />
+  <script>
+    try {
+      if (localStorage.getItem("chispa_theme") === "light") document.documentElement.dataset.theme = "light";
+    } catch (e) {}
+  </script>
 </head>
 <body data-title-key="doc.panel">
   <main class="wrap panel">
     <div class="site-brand">
-      <img class="brand-lockup" src="/logo-chrome-lockup.png" width="280" height="285" alt="CHI$PAZ0" />
+      <img class="brand-lockup brand-lockup-dark" src="/logo-chrome-lockup.png" width="280" height="285" alt="CHI$PAZ0" />
+      <img class="brand-lockup brand-lockup-light" src="/logo-chrome-lockup-light.png" width="280" height="285" alt="" />
       <p class="brand-tagline" data-i18n-lock="1">Para el comercio de calle en LATAM</p>
     </div>
     <p class="muted" data-i18n="panel.kicker">Demo de hackathon en Stellar Testnet. El pagador no usa wallet ni paga gas. WhatsApp, el pago bancario y el CFDI de prueba pueden correr en modo demo.</p>
