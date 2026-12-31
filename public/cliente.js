@@ -117,6 +117,13 @@ form?.addEventListener("submit", async (event) => {
   await poll();
 });
 
+for (const chip of view.querySelectorAll("[data-send]")) {
+  chip.addEventListener("click", () => {
+    input.value = t(chip.dataset.send);
+    form.requestSubmit();
+  });
+}
+
 await ensureSession();
 addBubble(t("customer.hello"), "bot", undefined, true);
 refreshSaleUi();
