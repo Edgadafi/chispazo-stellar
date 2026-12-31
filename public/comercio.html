@@ -13,7 +13,8 @@
   </script>
 </head>
 <body data-title-key="doc.merchant">
-  <main class="wrap chat" data-view="comercio">
+  <a class="skip-link" href="#contenido" data-i18n="skip.content">Saltar al contenido</a>
+  <main class="wrap chat" id="contenido" data-view="comercio">
     <div class="site-brand">
       <div class="brand-lockup-stage">
         <svg class="brand-orbit-motion brand-orbit-back" viewBox="0 0 704 717" aria-hidden="true" focusable="false">
@@ -79,7 +80,7 @@
       <input id="to" type="date" />
       <button type="button" id="load-report" data-i18n="merchant.viewReport">Ver reporte</button>
       <button type="button" id="download-csv" class="btn-secondary" data-i18n="merchant.csv">Exportar CSV</button>
-      <pre id="report" class="muted" data-i18n="merchant.reportEmpty">Todavía no hay un reporte.</pre>
+      <pre id="report" class="muted empty-state" data-i18n="merchant.reportEmpty">Todavía no hay un reporte.</pre>
     </section>
 
     <section class="card">
@@ -94,7 +95,7 @@
       <button type="button" id="save-fiscal" class="btn-secondary" data-i18n="merchant.saveFiscal">Guardar datos fiscales</button>
       <button type="button" id="preview-invoice" data-i18n="merchant.preview">Preparar CFDI</button>
       <button type="button" id="confirm-invoice" data-i18n="merchant.confirm">Confirmar emisión</button>
-      <pre id="invoice" class="muted" data-i18n="merchant.invoiceEmpty">Todavía no hay un CFDI.</pre>
+      <pre id="invoice" class="muted empty-state" data-i18n="merchant.invoiceEmpty">Todavía no hay un CFDI.</pre>
     </section>
   </main>
   <script type="module" src="/i18n.js"></script>

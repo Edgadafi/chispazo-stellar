@@ -11,6 +11,10 @@
 ## Page-Specific Rules
 
 - One panel at `/` with three views: Cliente, Comercio, and ChIspA.
+- First screen states the charge, no-wallet promise, then the real sale path: order, pay, receipt, restock.
+- Tabs keep a visible subtitle on mobile. Do not hide the hint under 480px.
+- Customer and pay views show the steps Pide, Paga, Recibo and update them from the real chat and charge status.
+- Keep the write token available. The customer view still works without it.
 - Keep the existing dark ChIspA panel as the default, IBM Plex Sans, gold primary actions, and 44px controls.
 - A visible Oscuro/Claro theme toggle sits with the language toggle. Light theme uses the same gold actions, IBM Plex Sans, and 44px controls. Body text, muted text, links, and status colors stay at 4.5:1 or higher. Gold `#F59E0B` stays on filled buttons with dark text; links and outline controls on the light background use `#92400E`.
 - Tabs use `role="tablist"` and stay usable with the keyboard. No emoji icons.

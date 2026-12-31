@@ -34,3 +34,11 @@ for (const tab of tabs) {
 
 window.addEventListener("hashchange", () => show(currentView()));
 show(currentView());
+
+document.getElementById("try-sale")?.addEventListener("click", () => {
+  show("cliente");
+  const input = document.getElementById("cliente-text");
+  input?.focus();
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  input?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+});
