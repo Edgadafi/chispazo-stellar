@@ -87,6 +87,7 @@ async function releaseLock(holder: string) {
 }
 
 async function pullDb(): Promise<{ digest: string; etag?: string }> {
+  process.env.CHISPAZO_DB_PATH = LOCAL_DB;
   closeDb();
   for (const extra of [`${LOCAL_DB}-wal`, `${LOCAL_DB}-shm`, `${LOCAL_DB}-journal`]) {
     if (existsSync(extra)) unlinkSync(extra);

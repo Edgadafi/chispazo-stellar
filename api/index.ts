@@ -12,6 +12,9 @@ let ready = false;
 
 function boot() {
   if (ready) return;
+  if (!process.env.CHISPAZO_DB_PATH?.trim()) {
+    process.env.CHISPAZO_DB_PATH = "/tmp/chispazo-demo.sqlite";
+  }
   configureVercelAuth();
   ready = true;
 }

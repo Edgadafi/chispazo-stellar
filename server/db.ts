@@ -39,7 +39,10 @@ let db: DatabaseSync | null = null;
 let dbPath = "";
 
 function pathFromEnv(): string {
-  return process.env.CHISPAZO_DB_PATH?.trim() || "data/chispazo.sqlite";
+  const fromEnv = process.env.CHISPAZO_DB_PATH?.trim();
+  if (fromEnv) return fromEnv;
+  if (process.env.VERCEL) return "/tmp/chispazo-demo.sqlite";
+  return "data/chispazo.sqlite";
 }
 
 export function openDb(path = pathFromEnv()): DatabaseSync {
