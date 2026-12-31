@@ -38,12 +38,25 @@ assert.deepEqual(
   { action: "handle" },
 );
 assert.deepEqual(await gateBeforePersist(req("GET", "/api/cliente/mensajes?session_id=x") as never), {
-  action: "persist",
+  action: "persist-read",
 });
 assert.deepEqual(await gateBeforePersist(req("GET", "/api/cliente/mensajes?session_id=x") as never), {
   action: "reject",
   status: 429,
   error: "rate_limited",
+});
+
+resetLimits();
+assert.deepEqual(await gateBeforePersist(req("POST", "/api/cliente/sesion") as never), {
+  action: "persist",
+});
+resetLimits();
+assert.deepEqual(await gateBeforePersist(req("POST", "/api/cliente/mensaje") as never), {
+  action: "persist",
+});
+resetLimits();
+assert.deepEqual(await gateBeforePersist(req("POST", "/api/pagar/ord_abc/simular") as never), {
+  action: "persist",
 });
 
 resetLimits();

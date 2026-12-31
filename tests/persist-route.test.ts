@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const { needsPersistedDb, requiresWriteAuth } = await import("../api/persist-route.js");
+const { needsPersistedDb, readsPersistedDb, requiresWriteAuth } = await import("../api/persist-route.js");
 
 assert.equal(needsPersistedDb("GET", "/health"), false);
 assert.equal(needsPersistedDb("GET", "/pagar/ord_abc"), false);
@@ -12,6 +12,11 @@ assert.equal(needsPersistedDb("GET", "/logo-chrome-lockup.png"), false);
 assert.equal(needsPersistedDb("GET", "/logo-chrome-lockup-light.png"), false);
 assert.equal(needsPersistedDb("GET", "/api/missing"), false);
 assert.equal(needsPersistedDb("GET", "/api/cliente/mensajes"), true);
+assert.equal(readsPersistedDb("GET", "/api/cliente/mensajes"), true);
+assert.equal(readsPersistedDb("POST", "/api/cliente/sesion"), false);
+assert.equal(readsPersistedDb("POST", "/api/cliente/mensaje"), false);
+assert.equal(readsPersistedDb("GET", "/api/pagar/ord_abc"), false);
+assert.equal(readsPersistedDb("POST", "/api/pagar/ord_abc/simular"), false);
 assert.equal(needsPersistedDb("GET", "/api/pagar/ord_abc"), true);
 assert.equal(needsPersistedDb("POST", "/api/cliente/sesion"), true);
 assert.equal(needsPersistedDb("POST", "/health"), false);

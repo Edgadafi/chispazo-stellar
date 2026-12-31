@@ -179,17 +179,35 @@ async function pushDb(before: string, etag?: string) {
 
 let chain: Promise<unknown> = Promise.resolve();
 
-export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
-  if (!blobPersistEnabled()) return work();
-  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim() && !process.env.BLOB_STORE_ID?.trim()) {
-    throw new Error("blob_unconfigured");
-  }
-  const run = chain.then(() => runLocked(work), () => runLocked(work));
+function enqueue<T>(runWork: () => Promise<T>): Promise<T> {
+  const run = chain.then(runWork, runWork);
   chain = run.then(
     () => undefined,
     () => undefined,
   );
   return run;
+}
+
+function blobConfigured() {
+  if (!blobPersistEnabled()) return false;
+  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim() && !process.env.BLOB_STORE_ID?.trim()) {
+    throw new Error("blob_unconfigured");
+  }
+  return true;
+}
+
+export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
+  if (!blobConfigured()) return work();
+  return enqueue(() => runLocked(work));
+}
+
+/** Lee SQLite desde Blob sin escribir el lock ni el archivo de la demo. */
+export async function withPersistedDbRead<T>(work: () => Promise<T>): Promise<T> {
+  if (!blobConfigured()) return work();
+  return enqueue(async () => {
+    await pullDb();
+    return work();
+  });
 }
 
 async function runLocked<T>(work: () => Promise<T>): Promise<T> {

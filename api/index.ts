@@ -4,7 +4,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { configureVercelAuth } from "../server/auth.js";
-import { withPersistedDb } from "../server/blob-persist.js";
+import { withPersistedDb, withPersistedDbRead } from "../server/blob-persist.js";
 import { handle } from "../server/index.js";
 import { holdHttpResponse } from "./hold-response.js";
 import { gateBeforePersist } from "./request-gate.js";
@@ -34,6 +34,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return;
     }
     if (gate.action === "persist") await withPersistedDb(() => handle(req, res));
+    else if (gate.action === "persist-read") await withPersistedDbRead(() => handle(req, res));
     else await handle(req, res);
     held.flush();
   } catch (err) {
