@@ -1,5 +1,7 @@
 # CHI$PAZ0 × Stellar
 
+Para el comercio de calle en LATAM.
+
 CHI$PAZ0 gamifica el comercio de cobro a nivel de calle. Es cuentas por cobrar en MXN para **Stellar Hacks: Full Orbit**. El comercio registra la venta, un simulador local confirma el pago bancario y el contrato en Stellar Testnet separa tesorería y reserva fiscal estimada.
 
 Está pensado para un comercio en México que cobra en pesos: el cliente pide, paga y recibe un recibo verificable; el comercio ve recibos, CFDI de prueba y reportes; el agente ChIspA paga a un proveedor de prueba con un allowance que vence.

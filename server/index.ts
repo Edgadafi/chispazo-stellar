@@ -79,6 +79,8 @@ const STATIC: Record<string, [string, string]> = {
   "/logo.svg": ["logo.svg", "image/svg+xml"],
   "/logo-chrome.png": ["logo-chrome.png", "image/png"],
   "/logo-chrome-light.png": ["logo-chrome-light.png", "image/png"],
+  "/logo-chrome-lockup.png": ["logo-chrome-lockup.png", "image/png"],
+  "/logo-chrome-lockup-light.png": ["logo-chrome-lockup-light.png", "image/png"],
 };
 
 function json(res: ServerResponse, status: number, data: unknown) {

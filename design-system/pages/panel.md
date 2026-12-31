@@ -18,6 +18,7 @@
 - Dedicated routes `/cliente`, `/comercio`, and `/chispa` stay available.
 - Language toggle sits at the top of each page. Spanish is the default. English is optional.
 - Toggle buttons keep 44px height, gold outline, visible focus, and `aria-pressed`.
-- The MVP name is exactly `CHI$PAZ0`. Show it with the logo on every user-facing page. Do not translate the name.
-- Use the chrome lockup `/logo-chrome.png` as the header brand. Show the full square image, uncropped, large enough for the coin and the wordmark to read. Do not shrink it to a tiny badge.
-- Keep `/logo-chrome-light.png` as the light-background asset. The live demo stays on the dark lockup.
+- The MVP name is exactly `CHI$PAZ0`. Show it once in the header, inside the chrome lockup. Do not translate the name. Do not repeat it as a second heading.
+- Use the transparent chrome lockup `/logo-chrome-lockup.png` as the header brand. Keep the full coin, orbit, sparks, and wordmark. Do not box it in a square tile and do not shrink it to a cropped badge.
+- Show the line `Para el comercio de calle en LATAM` under the lockup on every user-facing page. Do not translate that line.
+- Keep `/logo-chrome.png`, `/logo-chrome-light.png`, and `/logo-chrome-lockup-light.png` as source and light-background assets. The live demo stays on the dark transparent lockup.
