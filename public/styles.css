@@ -90,6 +90,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 .site-brand .brand-lockup {
   display: block;
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 100%;
   height: auto;
@@ -113,6 +115,7 @@ html[data-theme="light"] .site-brand .brand-lockup-light { display: block; }
 
 .brand-shine {
   position: absolute;
+  z-index: 2;
   left: 17.6%;
   top: 13.7%;
   width: 60.8%;
@@ -138,9 +141,14 @@ html[data-theme="light"] .site-brand .brand-lockup-light { display: block; }
 .brand-orbit-motion {
   position: absolute;
   inset: 0;
+  z-index: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+.brand-orbit-front {
+  z-index: 3;
 }
 
 .orbit-cycle {
