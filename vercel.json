@@ -8,7 +8,8 @@
   },
   "rewrites": [
     { "source": "/health", "destination": "/api/health" },
-    { "source": "/webhooks/whatsapp", "destination": "/api/webhooks/whatsapp" },
+    { "source": "/webhooks/whatsapp", "destination": "/api?__path=webhooks/whatsapp" },
+    { "source": "/api/:path*", "destination": "/api?__path=:path*" },
     { "source": "/cliente", "destination": "/cliente.html" },
     { "source": "/comercio", "destination": "/comercio.html" },
     { "source": "/chispa", "destination": "/chispa.html" },

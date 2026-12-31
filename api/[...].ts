@@ -3,6 +3,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import handler from "./index.js";
+import { restoreApiUrl } from "./restore-url.js";
 
 function restoredUrl(req: IncomingMessage): string {
   const raw = req.url || "/";
@@ -15,6 +16,7 @@ function restoredUrl(req: IncomingMessage): string {
 }
 
 export default async function catchAll(req: IncomingMessage, res: ServerResponse) {
+  restoreApiUrl(req);
   req.url = restoredUrl(req);
   await handler(req, res);
 }
