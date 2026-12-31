@@ -70,20 +70,29 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .wrap {
   width: min(880px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 24px 0 48px;
+  padding: 32px 0 48px;
 }
 
 .site-brand {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 6px;
+  margin-bottom: 28px;
+}
+
+.brand-lockup-stage {
+  position: relative;
+  width: min(320px, 78vw);
+  max-width: 100%;
+  aspect-ratio: 704 / 717;
 }
 
 .site-brand .brand-lockup {
   display: block;
-  width: min(280px, 72vw);
+  position: relative;
+  z-index: 1;
+  width: 100%;
   max-width: 100%;
   height: auto;
   aspect-ratio: 704 / 717;
@@ -98,8 +107,95 @@ html[data-theme="light"] .site-brand .brand-lockup-dark { display: none; }
 
 html[data-theme="light"] .site-brand .brand-lockup-light { display: block; }
 
+.brand-shine,
+.brand-orbit-motion {
+  display: none;
+  pointer-events: none;
+}
+
+.brand-shine {
+  position: absolute;
+  z-index: 2;
+  left: 17.6%;
+  top: 13.7%;
+  width: 60.8%;
+  height: 59.7%;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.0) 0 28%, rgba(255, 255, 255, 0.0) 100%),
+    linear-gradient(
+      118deg,
+      transparent 28%,
+      rgba(255, 255, 255, 0.08) 40%,
+      rgba(255, 255, 255, 0.98) 49%,
+      rgba(186, 230, 253, 0.72) 52%,
+      rgba(255, 255, 255, 0.18) 58%,
+      transparent 70%
+    );
+  background-size: 100% 100%, 260% 260%;
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+.brand-orbit-motion {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.brand-orbit-front {
+  z-index: 3;
+}
+
+.orbit-cycle {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-dasharray: 168 1113;
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(74, 222, 128, 0.95));
+}
+
+.orbit-token {
+  fill: #f0fdf4;
+  stroke: #22c55e;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 10px rgba(134, 239, 172, 1));
+}
+
+html[data-theme="light"] .brand-shine {
+  mix-blend-mode: screen;
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0) 0 28%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(
+      118deg,
+      transparent 28%,
+      rgba(255, 255, 255, 0.15) 40%,
+      rgba(255, 255, 255, 1) 49%,
+      rgba(56, 189, 248, 0.45) 53%,
+      transparent 68%
+    );
+}
+
+html[data-theme="light"] .orbit-cycle {
+  stroke: #15803d;
+  filter: drop-shadow(0 0 6px rgba(21, 128, 61, 0.55));
+}
+
+html[data-theme="light"] .orbit-token {
+  fill: #22c55e;
+  stroke: #f0fdf4;
+  filter: drop-shadow(0 0 8px rgba(21, 128, 61, 0.7));
+}
+
 .brand-tagline {
   margin: 0;
+  max-width: min(320px, 78vw);
   color: var(--color-foreground);
   font-size: 1rem;
   font-weight: 500;
@@ -306,9 +402,48 @@ pre {
 .status-bad { color: var(--color-bad); }
 
 @media (max-width: 768px) {
-  .wrap { width: min(880px, calc(100% - 24px)); }
+  .wrap { width: min(880px, calc(100% - 24px)); padding-top: 24px; }
   .composer { grid-template-columns: 1fr; }
-  .site-brand .brand-lockup { width: min(240px, 78vw); }
+  .brand-lockup-stage,
+  .brand-tagline { width: min(260px, 82vw); max-width: min(260px, 82vw); }
+  .site-brand { margin-bottom: 20px; }
+}
+
+@media (min-width: 1024px) {
+  .brand-lockup-stage,
+  .brand-tagline { width: min(336px, 34vw); max-width: min(336px, 34vw); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-shine,
+  .brand-orbit-motion { display: block; }
+
+  .brand-shine {
+    animation: coin-catch-light 3.4s ease-in-out infinite;
+  }
+
+  .orbit-cycle {
+    animation: orbit-return 8s linear infinite;
+  }
+}
+
+@keyframes coin-catch-light {
+  0% {
+    background-position: 50% 50%, 145% -10%;
+    opacity: 0;
+  }
+  16% { opacity: 0.2; }
+  34% { opacity: 1; }
+  52% { opacity: 0.92; }
+  70% { opacity: 0.15; }
+  100% {
+    background-position: 50% 50%, -55% 110%;
+    opacity: 0;
+  }
+}
+
+@keyframes orbit-return {
+  to { stroke-dashoffset: -1281; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -316,4 +451,9 @@ pre {
     transition: none !important;
     animation: none !important;
   }
+
+  .brand-shine,
+  .brand-orbit-motion { display: none !important; }
+
+  .brand-orbit-motion animateMotion { display: none; }
 }

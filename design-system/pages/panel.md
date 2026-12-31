@@ -24,3 +24,6 @@
 - On the light theme, use the transparent light lockup `/logo-chrome-lockup-light.png`. Show CHI$PAZ0 once in the visible lockup.
 - Show the line `Para el comercio de calle en LATAM` under the lockup on every user-facing page. Do not translate that line.
 - Keep `/logo-chrome.png` and `/logo-chrome-light.png` as the original source lockups.
+- Header lockup stays unboxed. Scale it up slightly and keep the LATAM line close under the wordmark, with more space before the demo copy.
+- When motion is allowed, the chrome coin catches a slow traveling highlight and a green token travels the orbit and returns. That cycle stands for money turning over. Do not strobe the sparks.
+- When `prefers-reduced-motion: reduce`, hide the highlight and orbit motion and show the static lockup only.
