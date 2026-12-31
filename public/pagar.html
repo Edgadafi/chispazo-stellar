@@ -6,24 +6,25 @@
   <title>ChIspA · Pagar</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body data-title-key="doc.pay">
   <main class="wrap">
-    <nav class="topnav" aria-label="Secciones">
-      <a href="/">Panel</a>
-      <a href="/cliente">Volver al chat</a>
+    <nav class="topnav" data-i18n-aria="nav.sections" aria-label="Secciones">
+      <a href="/" data-i18n="nav.panel">Panel</a>
+      <a href="/cliente" data-i18n="nav.back">Volver al chat</a>
     </nav>
-    <p class="muted">Demo de cobro. El pago bancario es simulado y no mueve pesos reales.</p>
-    <h1>Pagar pedido</h1>
+    <p class="muted" data-i18n="pay.kicker">Demo de cobro. El pago bancario es simulado y no mueve pesos reales.</p>
+    <h1 data-i18n="pay.title">Pagar pedido</h1>
     <section class="card" aria-live="polite">
-      <p id="status" class="muted">Cargando el cobro.</p>
+      <p id="status" class="muted" data-i18n="pay.loading">Cargando el cobro.</p>
       <p id="amount" class="amount" hidden></p>
       <ul id="items"></ul>
       <p id="expiry" class="muted"></p>
       <pre id="receipt" hidden></pre>
       <p id="expert"></p>
-      <button type="button" id="pay">Simular pago</button>
+      <button type="button" id="pay" data-i18n="pay.simulate">Simular pago</button>
     </section>
   </main>
+  <script type="module" src="/i18n.js"></script>
   <script type="module" src="/pagar.js"></script>
 </body>
 </html>

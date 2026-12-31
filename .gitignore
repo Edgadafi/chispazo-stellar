@@ -11,3 +11,5 @@ data/
 *.sqlite
 .agents/
 skills-lock.json
+.vercel
+.env.local

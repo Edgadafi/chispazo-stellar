@@ -51,6 +51,7 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   db = new DatabaseSync(path);
   dbPath = path;
+  db.exec("PRAGMA journal_mode = DELETE;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS meta (
       key TEXT PRIMARY KEY,

@@ -4,10 +4,11 @@
  */
 import { confirmInvoice, previewInvoice, publicInvoice, readFiscalProfile } from "../cfdi.js";
 import { getInvoice } from "../db.js";
-import { formatMxn } from "../orders.js";
+import { formatMxnDisplay } from "../orders.js";
 import { ensureReceipt, verifyReceipt } from "../receipts.js";
 import { parsePeriod, salesCsv, salesReport } from "../reports.js";
 import type { OutboundPart } from "../channels/types.js";
+import { t } from "../lang.js";
 
 export type MerchantState = {
   pending_invoice_id: string | null;
@@ -29,16 +30,16 @@ export function isMerchantSender(from: string): boolean {
 
 function helpText(): string {
   return [
-    "Asistente del comercio",
-    "ventas — ventas del periodo",
-    "reporte — IVA estimado, tesorería y gastos del agente",
-    "csv — exportación",
-    "recibo rx_... — PDF con QR hacia /verificar",
-    "verificar rx_... — recalcula el hash y lo compara",
-    "facturar rx_... — pide confirmación antes del CFDI",
-    "confirmar — emite el CFDI una sola vez",
-    "cancelar — descarta la factura pendiente",
-    "RFC y datos fiscales no van a la cadena.",
+    t("Asistente del comercio", "Merchant assistant"),
+    t("ventas — ventas del periodo", "sales — sales for the period"),
+    t("reporte — IVA estimado, tesorería y gastos del agente", "report — estimated VAT, treasury, and agent spend"),
+    t("csv — exportación", "csv — export"),
+    t("recibo rx_... — PDF con QR hacia /verificar", "receipt rx_... — PDF with QR to /verificar"),
+    t("verificar rx_... — recalcula el hash y lo compara", "verify rx_... — recomputes the hash and compares it"),
+    t("facturar rx_... — pide confirmación antes del CFDI", "invoice rx_... — asks for confirmation before the CFDI"),
+    t("confirmar — emite el CFDI una sola vez", "confirm — issues the CFDI once"),
+    t("cancelar — descarta la factura pendiente", "cancel — discards the pending invoice"),
+    t("RFC y datos fiscales no van a la cadena.", "RFC and tax data do not go on chain."),
   ].join("\n");
 }
 
@@ -67,30 +68,30 @@ function receivableId(text: string): string {
 export function parseMerchantCommand(raw: string): Intent {
   const text = raw.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   if (!text) return { kind: "unknown" };
-  if (/^(hola|ayuda|help|menu|inicio)\b/.test(text)) return { kind: "help" };
-  if (/^(confirmar|si|sí|emitir)\b/.test(text)) return { kind: "confirm" };
-  if (/^(cancelar|no)\b/.test(text)) return { kind: "cancel" };
-  if (/^(csv|exportar)\b/.test(text)) return { kind: "csv", ...dates(text) };
-  if (/^(reporte|tesoreria|gastos|iva)\b/.test(text)) return { kind: "report", ...dates(text) };
-  if (/^(ventas|periodo)\b/.test(text)) return { kind: "sales", ...dates(text) };
-  if (/^(recibo|pdf)\b/.test(text)) return { kind: "receipt", id: receivableId(text) };
-  if (/^(verificar|verifica)\b/.test(text)) return { kind: "verify", id: receivableId(text) };
-  if (/^(facturar|cfdi|factura)\b/.test(text)) return { kind: "invoice", id: receivableId(text) };
+  if (/^(hola|ayuda|help|menu|inicio|hi)\b/.test(text)) return { kind: "help" };
+  if (/^(confirmar|si|sí|emitir|confirm|yes|issue)\b/.test(text)) return { kind: "confirm" };
+  if (/^(cancelar|no|cancel)\b/.test(text)) return { kind: "cancel" };
+  if (/^(csv|exportar|export)\b/.test(text)) return { kind: "csv", ...dates(text) };
+  if (/^(reporte|tesoreria|gastos|iva|report)\b/.test(text)) return { kind: "report", ...dates(text) };
+  if (/^(ventas|periodo|sales)\b/.test(text)) return { kind: "sales", ...dates(text) };
+  if (/^(recibo|pdf|receipt)\b/.test(text)) return { kind: "receipt", id: receivableId(text) };
+  if (/^(verificar|verifica|verify)\b/.test(text)) return { kind: "verify", id: receivableId(text) };
+  if (/^(facturar|cfdi|factura|invoice)\b/.test(text)) return { kind: "invoice", id: receivableId(text) };
   return { kind: "unknown" };
 }
 
 function reportText(kind: "sales" | "report", from?: string, to?: string): string {
   const report = salesReport(parsePeriod(from, to));
   const lines = [
-    kind === "sales" ? "Ventas por periodo" : "Reporte del comercio",
-    `Ventas ${report.sales_count} · ${formatMxn(report.sales_cents)}`,
-    `IVA estimado ${formatMxn(report.tax_cents)}`,
-    `Tesorería ${formatMxn(report.treasury_cents)}`,
-    `Gastos del agente ${formatMxn(report.agent_spend_cents)}`,
-    report.tax_note,
+    kind === "sales" ? t("Ventas por periodo", "Sales by period") : t("Reporte del comercio", "Merchant report"),
+    `${t("Ventas", "Sales")} ${report.sales_count} · ${formatMxnDisplay(report.sales_cents)}`,
+    `${t("IVA estimado", "Estimated VAT")} ${formatMxnDisplay(report.tax_cents)}`,
+    `${t("Tesorería", "Treasury")} ${formatMxnDisplay(report.treasury_cents)}`,
+    `${t("Gastos del agente", "Agent spend")} ${formatMxnDisplay(report.agent_spend_cents)}`,
+    t(report.tax_note, "The tax reserve is an estimate: total × 16 / 116. It is not a tax filing."),
   ];
   for (const sale of report.sales.slice(-8)) {
-    lines.push(`${sale.id} ${formatMxn(sale.amount_cents)} ${sale.status}`);
+    lines.push(`${sale.id} ${formatMxnDisplay(sale.amount_cents)} ${sale.status}`);
   }
   return lines.join("\n");
 }
@@ -111,7 +112,7 @@ export async function handleMerchantTurn(input: {
     try {
       return { state, parts: [{ type: "text", text: reportText(intent.kind, intent.from, intent.to) }] };
     } catch {
-      return { state, parts: [{ type: "text", text: "Periodo inválido. Usa AAAA-MM-DD." }] };
+      return { state, parts: [{ type: "text", text: t("Periodo inválido. Usa AAAA-MM-DD.", "Invalid period. Use YYYY-MM-DD.") }] };
     }
   }
   if (intent.kind === "csv") {
@@ -120,7 +121,7 @@ export async function handleMerchantTurn(input: {
       return {
         state,
         parts: [
-          { type: "text", text: "CSV listo. No incluye RFC ni teléfonos." },
+          { type: "text", text: t("CSV listo. No incluye RFC ni teléfonos.", "CSV ready. It does not include RFC or phone numbers.") },
           {
             type: "text",
             text: csv.trim().slice(0, 1200),
@@ -128,11 +129,11 @@ export async function handleMerchantTurn(input: {
         ],
       };
     } catch {
-      return { state, parts: [{ type: "text", text: "Periodo inválido. Usa AAAA-MM-DD." }] };
+      return { state, parts: [{ type: "text", text: t("Periodo inválido. Usa AAAA-MM-DD.", "Invalid period. Use YYYY-MM-DD.") }] };
     }
   }
   if (intent.kind === "receipt") {
-    if (!intent.id) return { state, parts: [{ type: "text", text: "Indica la cuenta. Ejemplo: recibo rx_..." }] };
+    if (!intent.id) return { state, parts: [{ type: "text", text: t("Indica la cuenta. Ejemplo: recibo rx_...", "Name the receivable. Example: receipt rx_...") }] };
     try {
       await ensureReceipt(intent.id);
       const pdfUrl = `${origin}/api/verificar/${intent.id}.pdf`;
@@ -140,30 +141,30 @@ export async function handleMerchantTurn(input: {
       return {
         state,
         parts: [
-          { type: "text", text: `Recibo ${intent.id}\n${verifyUrl}` },
-          { type: "document", url: pdfUrl, filename: `${intent.id}.pdf`, caption: "PDF con QR de verificación" },
+          { type: "text", text: `${t("Recibo", "Receipt")} ${intent.id}\n${verifyUrl}` },
+          { type: "document", url: pdfUrl, filename: `${intent.id}.pdf`, caption: t("PDF con QR de verificación", "PDF with verification QR") },
         ],
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "receipt_failed";
-      return { state, parts: [{ type: "text", text: message === "receivable_not_settled" ? "Esa venta todavía no está pagada." : "No encontré ese recibo." }] };
+      return { state, parts: [{ type: "text", text: message === "receivable_not_settled" ? t("Esa venta todavía no está pagada.", "That sale is not paid yet.") : t("No encontré ese recibo.", "I could not find that receipt.") }] };
     }
   }
   if (intent.kind === "verify") {
-    if (!intent.id) return { state, parts: [{ type: "text", text: "Indica la cuenta. Ejemplo: verificar rx_..." }] };
+    if (!intent.id) return { state, parts: [{ type: "text", text: t("Indica la cuenta. Ejemplo: verificar rx_...", "Name the receivable. Example: verify rx_...") }] };
     const result = await verifyReceipt(intent.id);
     const lines = [
-      result.verified ? "Recibo verificado." : "El recibo no coincide.",
-      `Cuenta ${result.id}`,
-      result.recomputed_hash ? `Hash recalculado ${result.recomputed_hash}` : "",
-      result.chain_hash ? `Hash del contrato ${result.chain_hash}` : `Estado de cadena ${result.chain_status}`,
+      result.verified ? t("Recibo verificado.", "Receipt verified.") : t("El recibo no coincide.", "The receipt does not match."),
+      `${t("Cuenta", "Receivable")} ${result.id}`,
+      result.recomputed_hash ? `${t("Hash recalculado", "Recomputed hash")} ${result.recomputed_hash}` : "",
+      result.chain_hash ? `${t("Hash del contrato", "Contract hash")} ${result.chain_hash}` : `${t("Estado de cadena", "Chain status")} ${result.chain_status}`,
       `${origin}/verificar/${intent.id}`,
       result.note,
     ].filter(Boolean);
     return { state, parts: [{ type: "text", text: lines.join("\n") }] };
   }
   if (intent.kind === "invoice") {
-    if (!intent.id) return { state, parts: [{ type: "text", text: "Indica la cuenta. Ejemplo: facturar rx_..." }] };
+    if (!intent.id) return { state, parts: [{ type: "text", text: t("Indica la cuenta. Ejemplo: facturar rx_...", "Name the receivable. Example: invoice rx_...") }] };
     try {
       const preview = previewInvoice(intent.id);
       if (preview.already_issued) {
@@ -181,12 +182,12 @@ export async function handleMerchantTurn(input: {
           {
             type: "text",
             text: [
-              `Vas a facturar ${intent.id} por ${formatMxn(preview.amount_cents)}.`,
-              `IVA estimado ${formatMxn(preview.tax_cents)}.`,
-              `Modo ${preview.mode}.`,
-              `Receptor ${profile.customer_rfc}.`,
+              `${t("Vas a facturar", "You are about to invoice")} ${intent.id} ${t("por", "for")} ${formatMxnDisplay(preview.amount_cents)}.`,
+              `${t("IVA estimado", "Estimated VAT")} ${formatMxnDisplay(preview.tax_cents)}.`,
+              `${t("Modo", "Mode")} ${preview.mode}.`,
+              `${t("Receptor", "Recipient")} ${profile.customer_rfc}.`,
               preview.note,
-              "Escribe confirmar o cancelar.",
+              t("Escribe confirmar o cancelar.", "Type confirm or cancel."),
             ].join("\n"),
           },
         ],
@@ -195,17 +196,17 @@ export async function handleMerchantTurn(input: {
       const message = err instanceof Error ? err.message : "invoice_failed";
       return {
         state,
-        parts: [{ type: "text", text: message === "receivable_not_settled" ? "Esa venta todavía no está pagada." : "No pude preparar el CFDI." }],
+        parts: [{ type: "text", text: message === "receivable_not_settled" ? t("Esa venta todavía no está pagada.", "That sale is not paid yet.") : t("No pude preparar el CFDI.", "I could not prepare the CFDI.") }],
       };
     }
   }
   if (intent.kind === "cancel") {
     state.pending_invoice_id = null;
-    return { state, parts: [{ type: "text", text: "CFDI cancelado. No se emitió nada." }] };
+    return { state, parts: [{ type: "text", text: t("CFDI cancelado. No se emitió nada.", "CFDI cancelled. Nothing was issued.") }] };
   }
   if (intent.kind === "confirm") {
     const id = state.pending_invoice_id;
-    if (!id) return { state, parts: [{ type: "text", text: "No hay un CFDI pendiente. Escribe facturar rx_..." }] };
+    if (!id) return { state, parts: [{ type: "text", text: t("No hay un CFDI pendiente. Escribe facturar rx_...", "There is no pending CFDI. Type invoice rx_...") }] };
     try {
       const issued = await confirmInvoice(id);
       state.pending_invoice_id = null;
@@ -216,18 +217,18 @@ export async function handleMerchantTurn(input: {
           {
             type: "text",
             text: [
-              `CFDI emitido para ${id}.`,
+              `${t("CFDI emitido para", "CFDI issued for")} ${id}.`,
               `UUID ${view.uuid}`,
               view.note,
-              "RFC y datos fiscales no se publicaron en Stellar.",
+              t("RFC y datos fiscales no se publicaron en Stellar.", "RFC and tax data were not published on Stellar."),
             ].join("\n"),
           },
         ],
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : "invoice_failed";
-      return { state, parts: [{ type: "text", text: `No se emitió el CFDI: ${message}` }] };
+      return { state, parts: [{ type: "text", text: `${t("No se emitió el CFDI", "The CFDI was not issued")}: ${message}` }] };
     }
   }
-  return { state, parts: [{ type: "text", text: "No entendí. Escribe ayuda." }] };
+  return { state, parts: [{ type: "text", text: t("No entendí. Escribe ayuda.", "I did not understand. Type help.") }] };
 }

@@ -43,6 +43,13 @@ assert.doesNotMatch(html, /chispazo-write-token/);
 const panelJs = await fetch(`${base}/panel.js`);
 assert.equal(panelJs.status, 200);
 
+const i18nJs = await fetch(`${base}/i18n.js`);
+assert.equal(i18nJs.status, 200);
+const i18nText = await i18nJs.text();
+assert.match(i18nText, /ChIspA panel/);
+assert.match(i18nText, /Español/);
+assert.match(html, /Panel ChIspA/);
+
 const cliente = await fetch(`${base}/cliente`);
 assert.equal(cliente.status, 200);
 assert.match(await cliente.text(), /Pedido por chat/);

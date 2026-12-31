@@ -1,0 +1,31 @@
+/**
+ * Función de Vercel. Reusa el mismo manejador HTTP de la demo local.
+ * La persistencia vive en Blob, no en el filesystem de la función.
+ */
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { configureVercelAuth } from "../server/auth.js";
+import { withPersistedDb } from "../server/blob-persist.js";
+import { handle } from "../server/index.js";
+
+let ready = false;
+
+function boot() {
+  if (ready) return;
+  configureVercelAuth();
+  ready = true;
+}
+
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  try {
+    boot();
+    await withPersistedDb(() => handle(req, res));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "internal_error";
+    if (!res.headersSent) {
+      res.writeHead(message === "blob_unconfigured" ? 503 : 500, {
+        "content-type": "application/json; charset=utf-8",
+      });
+      res.end(JSON.stringify({ error: message === "blob_unconfigured" ? "blob_unconfigured" : "internal_error" }));
+    }
+  }
+}

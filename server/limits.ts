@@ -56,6 +56,13 @@ export function resetLimits() {
   windows.clear();
 }
 
-export function clientKey(req: { socket?: { remoteAddress?: string | null } }): string {
+export function clientKey(req: {
+  socket?: { remoteAddress?: string | null };
+  headers?: { [key: string]: string | string[] | undefined };
+}): string {
+  const forwarded = req.headers?.["x-forwarded-for"];
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  const first = raw?.split(",")[0]?.trim();
+  if (first) return first.replace(/^::ffff:/, "");
   return (req.socket?.remoteAddress || "unknown").replace(/^::ffff:/, "");
 }

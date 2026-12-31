@@ -6,23 +6,24 @@
   <title>ChIspA · Cliente</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body data-title-key="doc.customer">
   <main class="wrap chat" data-view="cliente">
-    <nav class="topnav" aria-label="Secciones">
-      <a href="/">Panel</a>
-      <a href="/comercio">Asistente</a>
-      <a href="/cliente" aria-current="page">Cliente</a>
-      <a href="/chispa">ChIspA</a>
+    <nav class="topnav" data-i18n-aria="nav.sections" aria-label="Secciones">
+      <a href="/" data-i18n="nav.panel">Panel</a>
+      <a href="/comercio" data-i18n="nav.merchant">Asistente</a>
+      <a href="/cliente" aria-current="page" data-i18n="nav.customer">Cliente</a>
+      <a href="/chispa" data-i18n="nav.chispa">ChIspA</a>
     </nav>
-    <p class="muted">Simulador de WhatsApp. El modo demo no pide credenciales. El total lo calcula el servidor.</p>
-    <h1>Pedido por chat</h1>
+    <p class="muted" data-i18n="customer.kicker.page">Simulador de WhatsApp. El modo demo no pide credenciales. El total lo calcula el servidor.</p>
+    <h1 data-i18n="customer.title">Pedido por chat</h1>
     <div id="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
     <form id="composer" class="composer">
-      <label class="muted" for="text">Mensaje</label>
-      <input id="text" name="text" autocomplete="off" placeholder="Escribe menú, 1, carrito o pagar" />
-      <button type="submit">Enviar</button>
+      <label class="muted" for="text" data-i18n="customer.message">Mensaje</label>
+      <input id="text" name="text" autocomplete="off" data-i18n-placeholder="customer.placeholder" placeholder="Escribe menú, 1, carrito o pagar" />
+      <button type="submit" data-i18n="customer.send">Enviar</button>
     </form>
   </main>
+  <script type="module" src="/i18n.js"></script>
   <script type="module" src="/cliente.js"></script>
 </body>
 </html>

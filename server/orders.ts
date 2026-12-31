@@ -13,6 +13,7 @@ import {
   type CustomerOrder,
 } from "./db.js";
 import { attachReceipt, getReceivable, issueReceivable, simulateBankPayment } from "./flow.js";
+import { currentLang, localeTag } from "./lang.js";
 import { publicLimits, takeLimit } from "./limits.js";
 import { beginPublicRelayerJob, chainConfigured, endPublicRelayerJob } from "./relayer.js";
 
@@ -29,6 +30,19 @@ export const CATALOG: CatalogItem[] = [
   { sku: "jamaica", n: 3, name: "Agua de jamaica", price_cents: 2200 },
   { sku: "combo", n: 4, name: "Combo desayuno", price_cents: 6500 },
 ];
+
+const CATALOG_EN: Record<string, string> = {
+  cafe: "Pot coffee",
+  concha: "Concha",
+  jamaica: "Hibiscus water",
+  combo: "Breakfast combo",
+};
+
+export function displayItemName(name: string): string {
+  if (currentLang() !== "en") return name;
+  const item = CATALOG.find((row) => row.name === name);
+  return (item && CATALOG_EN[item.sku]) || name;
+}
 
 export type CartLine = { sku: string; qty: number };
 
@@ -112,6 +126,10 @@ function refreshExpiry(order: CustomerOrder): CustomerOrder {
 
 export function formatMxn(cents: number): string {
   return (cents / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+}
+
+export function formatMxnDisplay(cents: number): string {
+  return (cents / 100).toLocaleString(localeTag(), { style: "currency", currency: "MXN" });
 }
 
 export function receiptText(charge: PublicCharge): string {

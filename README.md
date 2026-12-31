@@ -6,7 +6,7 @@ Está pensado para un comercio en México que cobra en pesos: el cliente pide, p
 
 El pagador no instala wallet ni paga gas. La demo no mueve pesos reales. En cadena solo se guardan hashes con sal, montos y estados.
 
-No hay URL pública de la app. Los jueces clonan el repositorio y corren la demo en local con la sección **How to run**.
+La demo pública corre en [https://chispazo-stellar.vercel.app](https://chispazo-stellar.vercel.app). El panel arranca en español y tiene un selector para la versión en inglés. Los jueces también pueden clonar el repositorio y correrla en local con la sección **How to run**.
 
 ## Qué incluye
 
@@ -17,7 +17,7 @@ No hay URL pública de la app. Los jueces clonan el repositorio y corren la demo
 - Reserva fiscal estimada sobre el total con IVA incluido: `total * 16 / 116`
 - Cotización con respaldo `simulated_fallback`
 - Adaptador Etherfuse `live` o `testnet_sim`
-- Panel único en `/` con las vistas Cliente, Comercio y ChIspA
+- Panel único en `/` con las vistas Cliente, Comercio y ChIspA, y selector de idioma español/inglés
 - Bot de cobro, página `/pagar/:id` y adaptador de WhatsApp Cloud API
 - Asistente del comercio con recibos verificables, CFDI de prueba y reportes
 - Agente ChIspA con allowance de la tesorería, pago al proveedor de prueba y reporte de gastos
@@ -129,7 +129,9 @@ Pago de ChIspA al proveedor de prueba:
 
 Real en Stellar Testnet: identidades, fondeo con Friendbot, contrato, issue, settle, recibo, allowance, `transfer-from` y registro del gasto.
 
-Simulado o incompleto: pago bancario, WhatsApp sin credenciales, CFDI demo sin validez fiscal, cotización `simulated_fallback` y Etherfuse `testnet_sim`. x402 y MPP no entran en esta demo. La reserva fiscal es una estimación, no un cálculo fiscal. No hay despliegue público de la app.
+Simulado o incompleto: pago bancario, WhatsApp sin credenciales, CFDI demo sin validez fiscal, cotización `simulated_fallback` y Etherfuse `testnet_sim`. x402 y MPP no entran en esta demo. La reserva fiscal es una estimación, no un cálculo fiscal.
+
+En Vercel la demo usa funciones serverless y un store privado de Blob para persistir SQLite entre peticiones. El filesystem de la función no guarda el estado. El token de Blob, el secreto del relayer y el token de escritura viven solo en las variables de entorno del proyecto. WhatsApp y el CFDI siguen en modo demo si no hay credenciales. El pago bancario sigue simulado. El dinero en cadena sigue en Stellar Testnet.
 
 ## Variables
 
@@ -160,6 +162,7 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio. `setup:t
 | `CHISPAZO_TLS_KEY` | Clave TLS. Obligatoria fuera de loopback |
 | `CHISPAZO_ALLOWED_HOSTS` | Hosts extra permitidos. Obligatorio si `HOST` es `0.0.0.0` |
 | `CHISPAZO_DB_PATH` | Ruta de SQLite. Vacío = `data/chispazo.sqlite` |
+| `BLOB_READ_WRITE_TOKEN` | Persistencia en Vercel. El store de Blob inyecta este token. No pongas ese token en el repositorio |
 | `STELLAR_QUOTE_URL` | Feed opcional de cotización. Vacío = `simulated_fallback` |
 | `ETHERFUSE_MODE` | `testnet_sim` o `live` |
 | `ETHERFUSE_API_URL` | Endpoint live, si existe |

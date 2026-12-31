@@ -16,6 +16,7 @@ import {
   loadTlsOptions,
   writeAuthorized,
 } from "./auth.js";
+import { parseLang, runWithLang } from "./lang.js";
 import { openSimulatorSession, pollSimulator, postSimulatorMessage } from "./channels/simulator.js";
 import { payChargeAndNotify } from "./channels/dispatch.js";
 import {
@@ -73,6 +74,7 @@ const STATIC: Record<string, [string, string]> = {
   "/verificar.js": ["verificar.js", "text/javascript; charset=utf-8"],
   "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],
   "/panel.js": ["panel.js", "text/javascript; charset=utf-8"],
+  "/i18n.js": ["i18n.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/logo.svg": ["logo.svg", "image/svg+xml"],
 };
@@ -113,7 +115,10 @@ function requestOrigin(req: IncomingMessage): string {
   const configured = process.env.CHISPAZO_PUBLIC_URL?.trim();
   if (configured) return configured.replace(/\/$/, "");
   const host = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
-  const proto = process.env.CHISPAZO_TLS_CERT ? "https" : "http";
+  const forwarded = Array.isArray(req.headers["x-forwarded-proto"])
+    ? req.headers["x-forwarded-proto"][0]
+    : req.headers["x-forwarded-proto"];
+  const proto = forwarded || (process.env.VERCEL || process.env.CHISPAZO_TLS_CERT ? "https" : "http");
   return `${proto}://${host || "127.0.0.1"}`;
 }
 
@@ -130,6 +135,11 @@ async function serveStatic(res: ServerResponse, file: string, type: string) {
 }
 
 export async function handle(req: IncomingMessage, res: ServerResponse) {
+  const lang = parseLang(req.headers["accept-language"], req.headers["x-chispa-lang"]);
+  return runWithLang(lang, () => handleWithLang(req, res));
+}
+
+async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
   if (!hostAllowed(req.headers.host)) {
     return json(res, 403, { error: "host_forbidden" });
   }

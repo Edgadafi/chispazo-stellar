@@ -1,0 +1,139 @@
+/**
+ * Persistencia de la demo en Vercel Blob.
+ * SQLite vive en /tmp durante la petición y el archivo se guarda fuera del filesystem efímero.
+ */
+import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeDb, openDb } from "./db.js";
+
+const DB_BLOB = "chispa/demo.sqlite";
+const LOCK_BLOB = "chispa/demo.lock";
+const LOCAL_DB = "/tmp/chispazo-demo.sqlite";
+const LOCK_MS = 25_000;
+
+type LockBody = { holder: string; expires: number };
+
+export function blobPersistEnabled(): boolean {
+  return Boolean(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function readBlob(pathname: string): Promise<{ bytes: Buffer; etag: string } | null> {
+  const result = await get(pathname, { access: "private", useCache: false });
+  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
+  return { bytes, etag: result.blob.etag };
+}
+
+async function writeBlob(pathname: string, body: Buffer | string, etag?: string) {
+  await put(pathname, body, {
+    access: "private",
+    allowOverwrite: true,
+    addRandomSuffix: false,
+    contentType: pathname.endsWith(".sqlite") ? "application/vnd.sqlite3" : "application/json",
+    ...(etag ? { ifMatch: etag } : {}),
+  });
+}
+
+function fileDigest(path: string): string {
+  if (!existsSync(path)) return "";
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+async function acquireLock(holder: string): Promise<{ etag: string }> {
+  for (let i = 0; i < 40; i++) {
+    const current = await readBlob(LOCK_BLOB);
+    const now = Date.now();
+    if (current) {
+      try {
+        const parsed = JSON.parse(current.bytes.toString("utf8")) as LockBody;
+        if (parsed.expires > now && parsed.holder !== holder) {
+          await sleep(80 + i * 20);
+          continue;
+        }
+      } catch {
+        /* un lock ilegible se reemplaza */
+      }
+    }
+    const body = JSON.stringify({ holder, expires: now + LOCK_MS } satisfies LockBody);
+    try {
+      await writeBlob(LOCK_BLOB, body, current?.etag);
+      const written = await readBlob(LOCK_BLOB);
+      if (!written) throw new Error("blob_lock_missing");
+      const parsed = JSON.parse(written.bytes.toString("utf8")) as LockBody;
+      if (parsed.holder === holder) return { etag: written.etag };
+    } catch (err) {
+      if (!(err instanceof BlobPreconditionFailedError) && i > 36) throw err;
+    }
+    await sleep(80 + i * 20);
+  }
+  throw new Error("blob_lock_timeout");
+}
+
+async function releaseLock(holder: string) {
+  try {
+    const current = await readBlob(LOCK_BLOB);
+    if (!current) return;
+    const parsed = JSON.parse(current.bytes.toString("utf8")) as LockBody;
+    if (parsed.holder !== holder) return;
+    await writeBlob(LOCK_BLOB, JSON.stringify({ holder: "", expires: 0 }), current.etag);
+  } catch {
+    /* el vencimiento del lock libera la siguiente petición */
+  }
+}
+
+async function pullDb(): Promise<{ digest: string; etag?: string }> {
+  closeDb();
+  for (const extra of [`${LOCAL_DB}-wal`, `${LOCAL_DB}-shm`, `${LOCAL_DB}-journal`]) {
+    if (existsSync(extra)) unlinkSync(extra);
+  }
+  const current = await readBlob(DB_BLOB);
+  if (current) writeFileSync(LOCAL_DB, current.bytes);
+  else if (existsSync(LOCAL_DB)) unlinkSync(LOCAL_DB);
+  openDb(LOCAL_DB);
+  return { digest: fileDigest(LOCAL_DB), etag: current?.etag };
+}
+
+async function pushDb(before: string, etag?: string) {
+  closeDb();
+  const after = fileDigest(LOCAL_DB);
+  if (!after || after === before) {
+    openDb(LOCAL_DB);
+    return;
+  }
+  const bytes = readFileSync(LOCAL_DB);
+  await writeBlob(DB_BLOB, bytes, etag);
+  openDb(LOCAL_DB);
+}
+
+let chain: Promise<unknown> = Promise.resolve();
+
+export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
+  if (!blobPersistEnabled()) return work();
+  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim() && !process.env.BLOB_STORE_ID?.trim()) {
+    throw new Error("blob_unconfigured");
+  }
+  const run = chain.then(() => runLocked(work), () => runLocked(work));
+  chain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function runLocked<T>(work: () => Promise<T>): Promise<T> {
+  const holder = randomBytes(8).toString("hex");
+  await acquireLock(holder);
+  try {
+    const pulled = await pullDb();
+    const result = await work();
+    await pushDb(pulled.digest, pulled.etag);
+    return result;
+  } finally {
+    await releaseLock(holder);
+  }
+}

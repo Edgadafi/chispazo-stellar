@@ -6,25 +6,26 @@
   <title>ChIspA · Verificar recibo</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body data-title-key="doc.verify">
   <main class="wrap">
-    <nav class="topnav" aria-label="Secciones">
-      <a href="/">Panel</a>
-      <a href="/comercio">Asistente</a>
-      <a href="/cliente">Cliente</a>
+    <nav class="topnav" data-i18n-aria="nav.sections" aria-label="Secciones">
+      <a href="/" data-i18n="nav.panel">Panel</a>
+      <a href="/comercio" data-i18n="nav.merchant">Asistente</a>
+      <a href="/cliente" data-i18n="nav.customer">Cliente</a>
     </nav>
-    <p class="muted">La página recalcula el hash del recibo y lo compara con el contrato. RFC y datos fiscales no aparecen aquí.</p>
-    <h1>Verificar recibo</h1>
+    <p class="muted" data-i18n="verify.kicker">La página recalcula el hash del recibo y lo compara con el contrato. RFC y datos fiscales no aparecen aquí.</p>
+    <h1 data-i18n="verify.title">Verificar recibo</h1>
     <section class="card" aria-live="polite">
-      <p id="status" class="muted">Cargando el recibo.</p>
+      <p id="status" class="muted" data-i18n="verify.loading">Cargando el recibo.</p>
       <p id="amount" class="amount" hidden></p>
       <pre id="receipt" hidden></pre>
       <pre id="hashes" class="muted"></pre>
       <p id="note" class="muted"></p>
-      <p><a id="pdf" hidden href="#">Descargar PDF</a></p>
+      <p><a id="pdf" hidden href="#" data-i18n="verify.pdf">Descargar PDF</a></p>
       <p id="expert"></p>
     </section>
   </main>
+  <script type="module" src="/i18n.js"></script>
   <script type="module" src="/verificar.js"></script>
 </body>
 </html>
