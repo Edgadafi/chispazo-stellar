@@ -1,11 +1,10 @@
 /**
  * Topes de las rutas públicas del cliente.
  * Evitan que un visitante llene SQLite, el relayer o la cuota del modelo.
+ * Los contadores viven en SQLite para que no se reinicien en cada instancia.
  */
 
-type Window = { count: number; resetAt: number };
-
-const windows = new Map<string, Window>();
+import { openDb } from "./db.js";
 
 function envInt(name: string, fallback: number): number {
   const raw = Number(process.env[name] || "");
@@ -27,6 +26,7 @@ export function publicLimits() {
     modelGlobal: envInt("CHISPAZO_AI_GLOBAL_LIMIT", 40),
     modelTimeoutMs: envInt("CHISPAZO_AI_TIMEOUT_MS", 4000),
     publicRelayerMax: envInt("CHISPAZO_PUBLIC_RELAYER_MAX", 2),
+    publicReadsPerIp: envInt("CHISPAZO_PUBLIC_READ_LIMIT", 600),
     maxSessions: envInt("CHISPAZO_MAX_SESSIONS", 200),
     maxInbound: envInt("CHISPAZO_MAX_INBOUND", 5000),
     maxInboundPerSession: envInt("CHISPAZO_MAX_INBOUND_PER_SESSION", 200),
@@ -41,10 +41,32 @@ export function retentionCutoff(now = Date.now()): string {
 }
 
 export function takeLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {
+  const conn = openDb();
   const now = Date.now();
-  const current = windows.get(key);
+  const current = conn.prepare("SELECT count, reset_at FROM rate_windows WHERE key = ?").get(key) as
+    | { count: number; reset_at: number }
+    | undefined;
+  if (!current || current.reset_at <= now) {
+    conn
+      .prepare(
+        `INSERT INTO rate_windows (key, count, reset_at) VALUES (?, 1, ?)
+         ON CONFLICT(key) DO UPDATE SET count = 1, reset_at = excluded.reset_at`,
+      )
+      .run(key, now + windowMs);
+    return true;
+  }
+  if (current.count >= max) return false;
+  conn.prepare("UPDATE rate_windows SET count = count + 1 WHERE key = ?").run(key);
+  return true;
+}
+
+const memoryWindows = new Map<string, { count: number; resetAt: number }>();
+
+export function takeMemoryLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {
+  const now = Date.now();
+  const current = memoryWindows.get(key);
   if (!current || current.resetAt <= now) {
-    windows.set(key, { count: 1, resetAt: now + windowMs });
+    memoryWindows.set(key, { count: 1, resetAt: now + windowMs });
     return true;
   }
   if (current.count >= max) return false;
@@ -53,9 +75,22 @@ export function takeLimit(key: string, max: number, windowMs = publicLimits().wi
 }
 
 export function resetLimits() {
-  windows.clear();
+  openDb().exec("DELETE FROM rate_windows");
+  memoryWindows.clear();
 }
 
-export function clientKey(req: { socket?: { remoteAddress?: string | null } }): string {
+function headerValue(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.split(",")[0]?.trim() || "";
+}
+
+export function clientKey(req: {
+  socket?: { remoteAddress?: string | null };
+  headers?: { [key: string]: string | string[] | undefined };
+}): string {
+  if (process.env.VERCEL) {
+    const forwarded = headerValue(req.headers?.["x-forwarded-for"]) || headerValue(req.headers?.["x-real-ip"]);
+    if (forwarded) return forwarded.replace(/^::ffff:/, "");
+  }
   return (req.socket?.remoteAddress || "unknown").replace(/^::ffff:/, "");
 }

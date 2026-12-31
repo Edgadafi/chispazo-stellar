@@ -45,7 +45,8 @@ export function configureAllowedHosts(bindHost: string) {
 
 export function hostAllowed(header: string | string[] | undefined): boolean {
   const hostname = hostnameFromHostHeader(header);
-  return Boolean(hostname) && allowedHosts.has(hostname);
+  if (!hostname) return false;
+  return allowedHosts.has(hostname);
 }
 
 export function loadTlsOptions(): { cert: Buffer; key: Buffer } | null {
@@ -68,6 +69,29 @@ export function configureWriteAuth(host: string): { token: string } {
   }
   writeToken = fromEnv || randomBytes(32).toString("hex");
   configureAllowedHosts(host);
+  return { token: writeToken };
+}
+
+/** En Vercel el TLS lo termina la plataforma. El token de escritura sigue siendo obligatorio. */
+export function configureVercelAuth(): { token: string } {
+  const fromEnv = process.env.CHISPAZO_WRITE_TOKEN?.trim() || "";
+  if (fromEnv.length < 16) throw new Error("write_token_required_for_public_host");
+  writeToken = fromEnv;
+  const next = new Set<string>();
+  const extras = [
+    process.env.CHISPAZO_ALLOWED_HOSTS || "",
+    process.env.VERCEL_URL || "",
+    process.env.VERCEL_PROJECT_PRODUCTION_URL || "",
+    process.env.VERCEL_BRANCH_URL || "",
+    "chispazo-stellar.vercel.app",
+  ];
+  for (const group of extras) {
+    for (const host of group.split(",")) {
+      const name = host.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0] || "";
+      if (name) next.add(name);
+    }
+  }
+  allowedHosts = next;
   return { token: writeToken };
 }
 

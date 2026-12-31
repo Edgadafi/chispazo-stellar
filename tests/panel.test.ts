@@ -31,7 +31,8 @@ const base = `http://127.0.0.1:${address.port}`;
 const page = await fetch(`${base}/`);
 assert.equal(page.status, 200);
 const html = await page.text();
-assert.match(html, /Panel ChIspA/);
+assert.match(html, /CHI\$PAZ0/);
+assert.match(html, /\/logo\.svg/);
 assert.match(html, /data-view="cliente"/);
 assert.match(html, /data-view="comercio"/);
 assert.match(html, /data-view="chispa"/);
@@ -42,6 +43,14 @@ assert.doesNotMatch(html, /chispazo-write-token/);
 
 const panelJs = await fetch(`${base}/panel.js`);
 assert.equal(panelJs.status, 200);
+
+const i18nJs = await fetch(`${base}/i18n.js`);
+assert.equal(i18nJs.status, 200);
+const i18nText = await i18nJs.text();
+assert.match(i18nText, /CHI\$PAZ0/);
+assert.match(i18nText, /Español/);
+assert.match(html, /CHI\$PAZ0/);
+assert.match(html, /\/logo\.svg/);
 
 const cliente = await fetch(`${base}/cliente`);
 assert.equal(cliente.status, 200);

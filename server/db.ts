@@ -39,7 +39,10 @@ let db: DatabaseSync | null = null;
 let dbPath = "";
 
 function pathFromEnv(): string {
-  return process.env.CHISPAZO_DB_PATH?.trim() || "data/chispazo.sqlite";
+  const fromEnv = process.env.CHISPAZO_DB_PATH?.trim();
+  if (fromEnv) return fromEnv;
+  if (process.env.VERCEL) return "/tmp/chispazo-demo.sqlite";
+  return "data/chispazo.sqlite";
 }
 
 export function openDb(path = pathFromEnv()): DatabaseSync {
@@ -51,10 +54,16 @@ export function openDb(path = pathFromEnv()): DatabaseSync {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   db = new DatabaseSync(path);
   dbPath = path;
+  db.exec("PRAGMA journal_mode = DELETE;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS meta (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS rate_windows (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      reset_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS receivables (
       id TEXT PRIMARY KEY,

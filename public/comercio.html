@@ -3,62 +3,68 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ChIspA · Asistente del comercio</title>
+  <title>CHI$PAZ0 · Asistente del comercio</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body data-title-key="doc.merchant">
   <main class="wrap chat" data-view="comercio">
-    <nav class="topnav" aria-label="Secciones">
-      <a href="/">Panel</a>
-      <a href="/comercio" aria-current="page">Asistente</a>
-      <a href="/cliente">Cliente</a>
-      <a href="/chispa">ChIspA</a>
+    <div class="site-brand">
+      <img src="/logo.svg" width="72" height="72" alt="" />
+      <p class="brand-name" data-i18n-lock="1">CHI$PAZ0</p>
+    </div>
+    <nav class="topnav" data-i18n-aria="nav.sections" aria-label="Secciones">
+      <a href="/" data-i18n="nav.panel">Panel</a>
+      <a href="/comercio" aria-current="page" data-i18n="nav.merchant">Asistente</a>
+      <a href="/cliente" data-i18n="nav.customer">Cliente</a>
+      <a href="/chispa" data-i18n="nav.chispa">ChIspA</a>
     </nav>
-    <p class="muted">Panel del comercio. Recibos verificables, CFDI de prueba y reportes. RFC y datos fiscales no van a Stellar.</p>
-    <h1>Asistente del comercio</h1>
+    <p class="muted" data-i18n="merchant.kicker.page">Panel del comercio. Recibos verificables, CFDI de prueba y reportes. RFC y datos fiscales no van a Stellar.</p>
+    <h1 data-i18n="merchant.title">Asistente del comercio</h1>
 
     <section class="card">
-      <label for="write-token">Token de escritura</label>
+      <label for="write-token" data-i18n="token.label">Token de escritura</label>
       <input id="write-token" type="password" autocomplete="off" />
     </section>
 
     <section class="card">
-      <h2>Chat del comercio</h2>
-      <p class="muted">Escribe ayuda, ventas, reporte, csv, recibo rx_..., facturar rx_... o confirmar.</p>
+      <h2 data-i18n="merchant.chat">Chat del comercio</h2>
+      <p class="muted" data-i18n="merchant.help">Escribe ayuda, ventas, reporte, csv, recibo rx_..., facturar rx_... o confirmar.</p>
       <div id="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form id="composer" class="composer">
-        <label class="muted" for="text">Mensaje</label>
-        <input id="text" name="text" autocomplete="off" placeholder="Escribe ayuda" />
-        <button type="submit">Enviar</button>
+        <label class="muted" for="text" data-i18n="customer.message">Mensaje</label>
+        <input id="text" name="text" autocomplete="off" data-i18n-placeholder="merchant.placeholder" placeholder="Escribe ayuda" />
+        <button type="submit" data-i18n="customer.send">Enviar</button>
       </form>
     </section>
 
     <section class="card">
-      <h2>Reportes</h2>
-      <label for="from">Desde</label>
+      <h2 data-i18n="merchant.reports">Reportes</h2>
+      <label for="from" data-i18n="merchant.from">Desde</label>
       <input id="from" type="date" />
-      <label for="to">Hasta</label>
+      <label for="to" data-i18n="merchant.to">Hasta</label>
       <input id="to" type="date" />
-      <button type="button" id="load-report">Ver reporte</button>
-      <button type="button" id="download-csv" class="btn-secondary">Exportar CSV</button>
-      <pre id="report" class="muted">Todavía no hay un reporte.</pre>
+      <button type="button" id="load-report" data-i18n="merchant.viewReport">Ver reporte</button>
+      <button type="button" id="download-csv" class="btn-secondary" data-i18n="merchant.csv">Exportar CSV</button>
+      <pre id="report" class="muted" data-i18n="merchant.reportEmpty">Todavía no hay un reporte.</pre>
     </section>
 
     <section class="card">
-      <h2>CFDI 4.0 de prueba</h2>
-      <p class="muted">El modo demo genera un XML sin validez fiscal. El sandbox del PAC solo corre con llave de prueba. Cada venta se factura una sola vez.</p>
-      <label for="issuer-rfc">RFC del emisor</label>
+      <h2 data-i18n="merchant.cfdi">CFDI 4.0 de prueba</h2>
+      <p class="muted" data-i18n="merchant.cfdiHelp.page">El modo demo genera un XML sin validez fiscal. El sandbox del PAC solo corre con llave de prueba. Cada venta se factura una sola vez.</p>
+      <label for="issuer-rfc" data-i18n="merchant.issuer">RFC del emisor</label>
       <input id="issuer-rfc" autocomplete="off" />
-      <label for="customer-rfc">RFC del receptor</label>
+      <label for="customer-rfc" data-i18n="merchant.customerRfc">RFC del receptor</label>
       <input id="customer-rfc" autocomplete="off" />
-      <label for="invoice-id">Cuenta por cobrar</label>
+      <label for="invoice-id" data-i18n="merchant.invoiceId">Cuenta por cobrar</label>
       <input id="invoice-id" autocomplete="off" placeholder="rx_..." />
-      <button type="button" id="save-fiscal" class="btn-secondary">Guardar datos fiscales</button>
-      <button type="button" id="preview-invoice">Preparar CFDI</button>
-      <button type="button" id="confirm-invoice">Confirmar emisión</button>
-      <pre id="invoice" class="muted">Todavía no hay un CFDI.</pre>
+      <button type="button" id="save-fiscal" class="btn-secondary" data-i18n="merchant.saveFiscal">Guardar datos fiscales</button>
+      <button type="button" id="preview-invoice" data-i18n="merchant.preview">Preparar CFDI</button>
+      <button type="button" id="confirm-invoice" data-i18n="merchant.confirm">Confirmar emisión</button>
+      <pre id="invoice" class="muted" data-i18n="merchant.invoiceEmpty">Todavía no hay un CFDI.</pre>
     </section>
   </main>
+  <script type="module" src="/i18n.js"></script>
   <script type="module" src="/comercio.js"></script>
 </body>
 </html>

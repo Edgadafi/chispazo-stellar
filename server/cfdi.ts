@@ -20,6 +20,7 @@ import {
 } from "./db.js";
 import { getCustomerOrderByReceivable } from "./db.js";
 import { fiscalSplit } from "./hash.js";
+import { t } from "./lang.js";
 
 export type FiscalProfile = {
   issuer_rfc: string;
@@ -264,7 +265,7 @@ export function previewInvoice(receivableId: string): InvoicePreview {
       mode: existing.mode === "sandbox" ? "sandbox" : "demo",
       status: "issued",
       already_issued: true,
-      note: "Esta venta ya tiene CFDI. No se emite otra vez.",
+      note: t("Esta venta ya tiene CFDI. No se emite otra vez.", "This sale already has a CFDI. It is not issued again."),
     };
   }
   const latest = getInvoice(receivableId);
@@ -293,8 +294,14 @@ export function previewInvoice(receivableId: string): InvoicePreview {
     already_issued: false,
     note:
       mode === "demo"
-        ? "CFDI de ejemplo sin validez fiscal. Escribe confirmar para emitirlo. RFC y datos fiscales no van a la cadena."
-        : "Sandbox del PAC. Escribe confirmar para timbrar en prueba. RFC y datos fiscales no van a la cadena.",
+        ? t(
+            "CFDI de ejemplo sin validez fiscal. Escribe confirmar para emitirlo. RFC y datos fiscales no van a la cadena.",
+            "Sample CFDI with no tax validity. Type confirm to issue it. RFC and tax data do not go on chain.",
+          )
+        : t(
+            "Sandbox del PAC. Escribe confirmar para timbrar en prueba. RFC y datos fiscales no van a la cadena.",
+            "PAC sandbox. Type confirm to stamp a test CFDI. RFC and tax data do not go on chain.",
+          ),
   };
 }
 
@@ -389,7 +396,10 @@ export function publicInvoice(row: StoredInvoice) {
     fiscal_validity: row.mode === "demo" ? false : row.status === "issued",
     note:
       row.mode === "demo"
-        ? "XML de ejemplo sin validez fiscal."
-        : "CFDI emitido en sandbox del PAC. No es un timbrado de producción.",
+        ? t("XML de ejemplo sin validez fiscal.", "Sample XML with no tax validity.")
+        : t(
+            "CFDI emitido en sandbox del PAC. No es un timbrado de producción.",
+            "CFDI issued in the PAC sandbox. It is not a production stamp.",
+          ),
   };
 }

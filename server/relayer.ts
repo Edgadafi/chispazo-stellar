@@ -19,23 +19,38 @@ const HASH_RE = /^[0-9a-f]{64}$/i;
 
 let queue: Promise<unknown> = Promise.resolve();
 let queueDepth = 0;
-let publicInFlight = 0;
+
+const RELAYER_COUNT_KEY = "public_relayer_inflight";
+const RELAYER_AT_KEY = "public_relayer_inflight_at";
+const RELAYER_STALE_MS = 90_000;
 
 export function relayerQueueDepth(): number {
   return queueDepth;
 }
 
+function publicInFlight(): number {
+  const updated = Number(getMeta(RELAYER_AT_KEY) || "0");
+  if (!updated || Date.now() - updated > RELAYER_STALE_MS) return 0;
+  const count = Number(getMeta(RELAYER_COUNT_KEY) || "0");
+  return Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+function setPublicInFlight(count: number) {
+  setMeta(RELAYER_COUNT_KEY, String(Math.max(0, count)));
+  setMeta(RELAYER_AT_KEY, String(Date.now()));
+}
+
 export function publicRelayerBusy(max = 2): boolean {
-  return publicInFlight >= max || queueDepth >= max + 2;
+  return publicInFlight() >= max || queueDepth >= max + 2;
 }
 
 export function beginPublicRelayerJob(max = 2) {
   if (publicRelayerBusy(max)) throw new Error("relayer_busy");
-  publicInFlight += 1;
+  setPublicInFlight(publicInFlight() + 1);
 }
 
 export function endPublicRelayerJob() {
-  publicInFlight = Math.max(0, publicInFlight - 1);
+  setPublicInFlight(publicInFlight() - 1);
 }
 
 export function chainConfigured(): boolean {

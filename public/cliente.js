@@ -1,3 +1,5 @@
+import { apiError, langHeaders, t } from "./i18n.js";
+
 const view = document.querySelector("[role='tabpanel'][data-view='cliente']")
   || document.querySelector("main[data-view='cliente']")
   || document;
@@ -12,9 +14,10 @@ let sessionId = sessionStorage.getItem("chispa_session") || "";
 let after = 0;
 let seen = new Set();
 
-function addBubble(text, who, imageUrl) {
+function addBubble(text, who, imageUrl, hello = false) {
   const bubble = document.createElement("div");
   bubble.className = `bubble ${who}`;
+  if (hello) bubble.dataset.hello = "1";
   const pattern = /(https?:\/\/[^\s]+)/g;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
@@ -31,7 +34,7 @@ function addBubble(text, who, imageUrl) {
   if (imageUrl) {
     const img = document.createElement("img");
     img.src = imageUrl;
-    img.alt = "Código QR del cobro";
+    img.alt = t("customer.qrAlt");
     bubble.append(img);
   }
   thread.append(bubble);
@@ -41,18 +44,20 @@ function addBubble(text, who, imageUrl) {
 async function ensureSession() {
   const res = await fetch("/api/cliente/sesion", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: langHeaders({ "content-type": "application/json" }),
     body: JSON.stringify(sessionId ? { session_id: sessionId } : {}),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "session_failed");
+  if (!res.ok) throw new Error(apiError(data.error, "error.session_failed"));
   sessionId = data.session_id;
   sessionStorage.setItem("chispa_session", sessionId);
 }
 
 async function poll() {
   if (!sessionId) return;
-  const res = await fetch(`/api/cliente/mensajes?session_id=${encodeURIComponent(sessionId)}&after=${after}`);
+  const res = await fetch(`/api/cliente/mensajes?session_id=${encodeURIComponent(sessionId)}&after=${after}`, {
+    headers: langHeaders(),
+  });
   const data = await res.json();
   if (!res.ok) return;
   for (const row of data.messages || []) {
@@ -61,7 +66,7 @@ async function poll() {
     after = Math.max(after, row.id);
     for (const part of row.message.parts || []) {
       if (part.type === "text") addBubble(part.text, "bot");
-      if (part.type === "image") addBubble(part.caption || "QR de cobro", "bot", part.url);
+      if (part.type === "image") addBubble(part.caption || t("customer.qrCaption"), "bot", part.url);
     }
   }
 }
@@ -74,7 +79,7 @@ form?.addEventListener("submit", async (event) => {
   input.value = "";
   const res = await fetch("/api/cliente/mensaje", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: langHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({
       session_id: sessionId,
       message_id: `web_${Date.now()}_${Math.random().toString(16).slice(2)}`,
@@ -82,12 +87,16 @@ form?.addEventListener("submit", async (event) => {
     }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) addBubble(data.error || "No se pudo enviar", "bot");
+  if (!res.ok) addBubble(apiError(data.error, "customer.sendFail"), "bot");
   await poll();
 });
 
 await ensureSession();
-addBubble("Escribe menú para ver el catálogo.", "bot");
+addBubble(t("customer.hello"), "bot", undefined, true);
+window.addEventListener("chispa-lang", () => {
+  const hello = thread?.querySelector("[data-hello]");
+  if (hello) hello.textContent = t("customer.hello");
+});
 setInterval(() => {
   poll().catch(() => undefined);
 }, 1500);

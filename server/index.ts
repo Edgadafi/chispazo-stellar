@@ -16,6 +16,7 @@ import {
   loadTlsOptions,
   writeAuthorized,
 } from "./auth.js";
+import { parseLang, runWithLang } from "./lang.js";
 import { openSimulatorSession, pollSimulator, postSimulatorMessage } from "./channels/simulator.js";
 import { payChargeAndNotify } from "./channels/dispatch.js";
 import {
@@ -45,7 +46,7 @@ import {
   recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
-import { clientKey, publicLimits, takeLimit } from "./limits.js";
+import { clientKey, publicLimits, takeLimit, takeMemoryLimit } from "./limits.js";
 import { readPublicCharge } from "./orders.js";
 import { qrPng } from "./qr.js";
 import {
@@ -73,6 +74,7 @@ const STATIC: Record<string, [string, string]> = {
   "/verificar.js": ["verificar.js", "text/javascript; charset=utf-8"],
   "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],
   "/panel.js": ["panel.js", "text/javascript; charset=utf-8"],
+  "/i18n.js": ["i18n.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/logo.svg": ["logo.svg", "image/svg+xml"],
 };
@@ -88,6 +90,11 @@ function text(res: ServerResponse, status: number, body: string, type = "text/pl
 }
 
 async function readRaw(req: IncomingMessage, max = MAX_BODY): Promise<Buffer> {
+  const cached = (req as IncomingMessage & { chispaRawBody?: Buffer }).chispaRawBody;
+  if (cached) {
+    if (cached.length > max) throw new Error("body_too_large");
+    return cached;
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -113,8 +120,17 @@ function requestOrigin(req: IncomingMessage): string {
   const configured = process.env.CHISPAZO_PUBLIC_URL?.trim();
   if (configured) return configured.replace(/\/$/, "");
   const host = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
-  const proto = process.env.CHISPAZO_TLS_CERT ? "https" : "http";
+  const forwarded = Array.isArray(req.headers["x-forwarded-proto"])
+    ? req.headers["x-forwarded-proto"][0]
+    : req.headers["x-forwarded-proto"];
+  const proto = forwarded || (process.env.VERCEL || process.env.CHISPAZO_TLS_CERT ? "https" : "http");
   return `${proto}://${host || "127.0.0.1"}`;
+}
+
+function publicReadAllowed(req: IncomingMessage, durable: boolean): boolean {
+  const key = `read:${clientKey(req)}`;
+  const max = publicLimits().publicReadsPerIp;
+  return durable ? takeLimit(key, max) : takeMemoryLimit(key, max);
 }
 
 function payTokenFrom(url: URL, body?: Record<string, unknown>): string {
@@ -130,6 +146,11 @@ async function serveStatic(res: ServerResponse, file: string, type: string) {
 }
 
 export async function handle(req: IncomingMessage, res: ServerResponse) {
+  const lang = parseLang(req.headers["accept-language"], req.headers["x-chispa-lang"]);
+  return runWithLang(lang, () => handleWithLang(req, res));
+}
+
+async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
   if (!hostAllowed(req.headers.host)) {
     return json(res, 403, { error: "host_forbidden" });
   }
@@ -141,6 +162,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     const asset = STATIC[path];
     if (asset) return serveStatic(res, asset[0], asset[1]);
     if (path === "/health") {
+      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
       return json(res, 200, {
         ok: true,
         service: "chispazo-stellar",
@@ -148,9 +170,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       });
     }
     if (/^\/pagar\/[^/]+$/.test(path)) {
+      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
       return serveStatic(res, "pagar.html", "text/html; charset=utf-8");
     }
     if (/^\/verificar\/[^/]+$/.test(path)) {
+      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
       return serveStatic(res, "verificar.html", "text/html; charset=utf-8");
     }
     const verifyPdf = path.match(/^\/api\/verificar\/([^/]+)\.pdf$/);
@@ -183,6 +207,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     const qr = path.match(/^\/api\/pagar\/([^/]+)\/qr\.png$/);
     if (qr) {
+      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
       try {
         const charge = readPublicCharge(decodeURIComponent(qr[1]!), payTokenFrom(url));
         const png = await qrPng(`${requestOrigin(req)}/pagar/${charge.receivable_id}?t=${payTokenFrom(url)}`);
@@ -195,6 +220,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     const charge = path.match(/^\/api\/pagar\/([^/]+)$/);
     if (charge) {
+      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
       try {
         return json(res, 200, readPublicCharge(decodeURIComponent(charge[1]!), payTokenFrom(url)));
       } catch {
@@ -202,6 +228,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse) {
       }
     }
     if (path === "/api/cliente/mensajes") {
+      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
       try {
         const sessionId = url.searchParams.get("session_id") || "";
         const after = Number(url.searchParams.get("after") || "0");

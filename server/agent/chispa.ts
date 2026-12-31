@@ -16,6 +16,7 @@ import {
   type StoredAgentPayment,
 } from "../db.js";
 import { recordAgentSpend } from "../flow.js";
+import { t } from "../lang.js";
 import { quoteMxn } from "../quote.js";
 import { expertTxUrl } from "../relayer.js";
 import {
@@ -103,7 +104,10 @@ export async function agentStatus() {
   let allowance: string | null = null;
   let suppliers: Array<{ id: string; address: string }> = [];
   let cli_ready = false;
-  let cli_note = "stellar-cli 30.1 no está listo o faltan identidades de Testnet.";
+  let cli_note = t(
+    "stellar-cli 30.1 no está listo o faltan identidades de Testnet.",
+    "stellar-cli 30.1 is not ready, or Testnet identities are missing.",
+  );
   try {
     treasury = await treasuryAddress();
     agent = await agentAddress();
@@ -112,7 +116,10 @@ export async function agentStatus() {
     allowance = await readAllowance(cfg.tokenId, treasury, agent);
     suppliers = await resolveSuppliers();
     cli_ready = true;
-    cli_note = "Lecturas de saldo, decimales y allowance en Stellar Testnet.";
+    cli_note = t(
+      "Lecturas de saldo, decimales y allowance en Stellar Testnet.",
+      "Balance, decimals, and allowance reads on Stellar Testnet.",
+    );
   } catch (err) {
     cli_note = err instanceof Error ? err.message : cli_note;
   }
@@ -199,7 +206,10 @@ export async function proposeRestock(input?: { supplierId?: string; amountCents?
     decimals,
     quote_source: quote.source,
     reference_per_mxn: quote.reference_per_mxn,
-    reason: `Después de ${sales} ventas, reabastecer insumos con ${supplier.id}.`,
+    reason: t(
+      `Después de ${sales} ventas, reabastecer insumos con ${supplier.id}.`,
+      `After ${sales} sales, restock supplies with ${supplier.id}.`,
+    ),
     status: "proposed",
     unsigned_xdr: null,
     payment_tx_hash: null,
@@ -475,6 +485,9 @@ export function accountingReport() {
       stellar_expert_url: spend.stellar_expert_url,
     })),
     payments,
-    note: "Cada gasto del agente queda ligado a su hash. El reporte no incluye nombres ni teléfonos.",
+    note: t(
+      "Cada gasto del agente queda ligado a su hash. El reporte no incluye nombres ni teléfonos.",
+      "Each agent spend is tied to its hash. The report does not include names or phone numbers.",
+    ),
   };
 }

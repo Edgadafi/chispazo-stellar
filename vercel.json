@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/webhooks/whatsapp", "destination": "/api?__path=webhooks/whatsapp" },
+    { "source": "/api/:path*", "destination": "/api?__path=:path*" },
+    { "source": "/cliente", "destination": "/cliente.html" },
+    { "source": "/comercio", "destination": "/comercio.html" },
+    { "source": "/chispa", "destination": "/chispa.html" },
+    { "source": "/pagar/:path*", "destination": "/api?__page=pagar/:path*" },
+    { "source": "/verificar/:path*", "destination": "/api?__page=verificar/:path*" }
+  ]
+}

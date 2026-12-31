@@ -6,7 +6,7 @@
 
 ---
 
-**Project:** ChIspA
+**Project:** CHI$PAZ0
 **Generated:** 2026-12-30 09:36:42
 **Category:** Fintech/Crypto
 

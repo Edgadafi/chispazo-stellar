@@ -7,13 +7,15 @@ import {
   catalogByNumber,
   catalogBySku,
   createCharge,
-  formatMxn,
+  displayItemName,
+  formatMxnDisplay,
   priceCart,
   receiptText,
   type CartLine,
 } from "../orders.js";
 import type { OutboundPart } from "../channels/types.js";
 import { publicLimits, takeLimit } from "../limits.js";
+import { localeTag, t } from "../lang.js";
 
 export type CustomerState = {
   cart: CartLine[];
@@ -26,22 +28,27 @@ export function emptyCustomerState(): CustomerState {
 
 export function catalogText(): string {
   const lines = [
-    "Catálogo ChIspA",
-    ...CATALOG.map((item) => `${item.n}. ${item.name} — ${formatMxn(item.price_cents)}`),
+    t("Catálogo ChIspA", "ChIspA catalog"),
+    ...CATALOG.map((item) => `${item.n}. ${displayItemName(item.name)} — ${formatMxnDisplay(item.price_cents)}`),
     "",
-    "Escribe el número para agregar. Ejemplos: 1  |  2x2  |  carrito  |  pagar  |  ayuda",
+    t(
+      "Escribe el número para agregar. Ejemplos: 1  |  2x2  |  carrito  |  pagar  |  ayuda",
+      "Type a number to add an item. Examples: 1  |  2x2  |  cart  |  pay  |  help",
+    ),
   ];
   return lines.join("\n");
 }
 
 function cartText(cart: CartLine[]): string {
-  if (cart.length === 0) return "El carrito está vacío. Escribe menú para ver el catálogo.";
+  if (cart.length === 0) {
+    return t("El carrito está vacío. Escribe menú para ver el catálogo.", "The cart is empty. Type menu to see the catalog.");
+  }
   const priced = priceCart(cart);
   return [
-    "Tu pedido",
-    ...priced.items.map((item) => `${item.qty} × ${item.name} — ${formatMxn(item.line_cents)}`),
-    `Total ${formatMxn(priced.total_cents)}`,
-    "Escribe pagar para generar el cobro.",
+    t("Tu pedido", "Your order"),
+    ...priced.items.map((item) => `${item.qty} × ${displayItemName(item.name)} — ${formatMxnDisplay(item.line_cents)}`),
+    `${t("Total", "Total")} ${formatMxnDisplay(priced.total_cents)}`,
+    t("Escribe pagar para generar el cobro.", "Type pay to create the charge."),
   ].join("\n");
 }
 
@@ -66,11 +73,11 @@ type Intent =
 export function parseCommand(raw: string): Intent {
   const text = raw.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   if (!text) return { kind: "unknown" };
-  if (/^(hola|menu|catalogo|inicio|buenas)\b/.test(text)) return { kind: "menu" };
+  if (/^(hola|menu|catalogo|inicio|buenas|hi|hello|start)\b/.test(text)) return { kind: "menu" };
   if (/^(ayuda|help|\?)$/.test(text)) return { kind: "help" };
-  if (/^(carrito|pedido|cuenta)$/.test(text)) return { kind: "cart" };
-  if (/^(pagar|listo|cobrar|checkout)$/.test(text)) return { kind: "pay" };
-  if (/^(cancelar|vaciar|limpiar)$/.test(text)) return { kind: "clear" };
+  if (/^(carrito|pedido|cuenta|cart|order)$/.test(text)) return { kind: "cart" };
+  if (/^(pagar|listo|cobrar|checkout|pay)$/.test(text)) return { kind: "pay" };
+  if (/^(cancelar|vaciar|limpiar|clear|cancel)$/.test(text)) return { kind: "clear" };
 
   const numbered = text.match(/^(\d+)\s*[x×]\s*(\d+)$/) || text.match(/^(\d+)\s+(\d+)$/);
   if (numbered) {
@@ -178,7 +185,12 @@ export async function handleCustomerTurn(input: {
   if (intent.kind === "menu" || intent.kind === "help") {
     return {
       state,
-      parts: [{ type: "text", text: intent.kind === "help" ? `${catalogText()}\n\nEl total lo calcula el servidor. El QR abre /pagar.` : catalogText() }],
+      parts: [{
+        type: "text",
+        text: intent.kind === "help"
+          ? `${catalogText()}\n\n${t("El total lo calcula el servidor. El QR abre /pagar.", "The server calculates the total. The QR opens /pagar.")}`
+          : catalogText(),
+      }],
     };
   }
   if (intent.kind === "cart") {
@@ -186,22 +198,22 @@ export async function handleCustomerTurn(input: {
   }
   if (intent.kind === "clear") {
     state.cart = [];
-    return { state, parts: [{ type: "text", text: "Carrito vacío. Escribe menú para empezar." }] };
+    return { state, parts: [{ type: "text", text: t("Carrito vacío. Escribe menú para empezar.", "Cart cleared. Type menu to start.") }] };
   }
   if (intent.kind === "add") {
     if (!catalogBySku(intent.sku)) {
-      return { state, parts: [{ type: "text", text: "Ese producto no está en el catálogo." }] };
+      return { state, parts: [{ type: "text", text: t("Ese producto no está en el catálogo.", "That item is not in the catalog.") }] };
     }
     try {
       state.cart = addToCart(state.cart, intent.sku, intent.qty);
     } catch {
-      return { state, parts: [{ type: "text", text: "Cantidad inválida. Usa un número del 1 al 20." }] };
+      return { state, parts: [{ type: "text", text: t("Cantidad inválida. Usa un número del 1 al 20.", "Invalid quantity. Use a number from 1 to 20.") }] };
     }
     return { state, parts: [{ type: "text", text: cartText(state.cart) }] };
   }
   if (intent.kind === "pay") {
     if (state.cart.length === 0) {
-      return { state, parts: [{ type: "text", text: "Agrega productos antes de pagar. Escribe menú." }] };
+      return { state, parts: [{ type: "text", text: t("Agrega productos antes de pagar. Escribe menú.", "Add items before paying. Type menu.") }] };
     }
     let created;
     try {
@@ -209,10 +221,10 @@ export async function handleCustomerTurn(input: {
     } catch (err) {
       const message = err instanceof Error ? err.message : "checkout_failed";
       if (message === "rate_limited" || message === "relayer_busy") {
-        return { state, parts: [{ type: "text", text: "Hay demasiados cobros en este momento. Espera un poco y vuelve a escribir pagar." }] };
+        return { state, parts: [{ type: "text", text: t("Hay demasiados cobros en este momento. Espera un poco y vuelve a escribir pagar.", "Too many charges right now. Wait a moment and type pay again.") }] };
       }
       if (message === "charge_already_open") {
-        return { state, parts: [{ type: "text", text: "Ya hay un cobro abierto. Paga ese QR o espera a que venza." }] };
+        return { state, parts: [{ type: "text", text: t("Ya hay un cobro abierto. Paga ese QR o espera a que venza.", "A charge is already open. Pay that QR or wait for it to expire.") }] };
       }
       throw err;
     }
@@ -220,30 +232,30 @@ export async function handleCustomerTurn(input: {
     state.open_receivable_id = created.charge.receivable_id;
     const payUrl = `${input.publicOrigin}/pagar/${created.charge.receivable_id}?t=${created.payToken}`;
     const qrUrl = `${input.publicOrigin}/api/pagar/${created.charge.receivable_id}/qr.png?t=${created.payToken}`;
-    const expires = new Date(created.charge.expires_at).toLocaleString("es-MX");
+    const expires = new Date(created.charge.expires_at).toLocaleString(localeTag());
     const summary = [
-      `Cobro ${formatMxn(created.charge.amount_cents)}`,
-      `Vence ${expires}`,
+      `${t("Cobro", "Charge")} ${formatMxnDisplay(created.charge.amount_cents)}`,
+      `${t("Vence", "Expires")} ${expires}`,
       payUrl,
-      "El pago de esta demo es simulado.",
+      t("El pago de esta demo es simulado.", "Payment in this demo is simulated."),
     ].join("\n");
     return {
       state,
       parts: [
         { type: "text", text: summary },
-        { type: "image", url: qrUrl, caption: `Paga ${formatMxn(created.charge.amount_cents)}` },
+        { type: "image", url: qrUrl, caption: `${t("Paga", "Pay")} ${formatMxnDisplay(created.charge.amount_cents)}` },
       ],
     };
   }
   return {
     state,
-    parts: [{ type: "text", text: "No entendí. Escribe menú, un número del catálogo, carrito o pagar." }],
+    parts: [{ type: "text", text: t("No entendí. Escribe menú, un número del catálogo, carrito o pagar.", "I did not understand. Type menu, a catalog number, cart, or pay.") }],
   };
 }
 
 export function paymentNotice(charge: Parameters<typeof receiptText>[0]): OutboundPart[] {
   return [
-    { type: "text", text: "Pago confirmado. Aquí está tu recibo." },
+    { type: "text", text: t("Pago confirmado. Aquí está tu recibo.", "Payment confirmed. Here is your receipt.") },
     { type: "text", text: receiptText(charge) },
   ];
 }

@@ -1,0 +1,359 @@
+const STORAGE_KEY = "chispa_lang";
+
+const DICT = {
+  es: {
+    "lang.label": "Idioma",
+    "lang.es": "Español",
+    "lang.en": "English",
+    "nav.panel": "Panel",
+    "nav.merchant": "Asistente",
+    "nav.customer": "Cliente",
+    "nav.chispa": "ChIspA",
+    "nav.back": "Volver al chat",
+    "nav.sections": "Secciones",
+    "panel.kicker": "Demo de hackathon en Stellar Testnet. El pagador no usa wallet ni paga gas. WhatsApp, el pago bancario y el CFDI de prueba pueden correr en modo demo.",
+    "panel.title": "CHI$PAZ0",
+    "panel.lead": "Un solo panel con las tres vistas: el cliente pide y paga, el comercio ve recibos y reportes, y ChIspA propone el reabasto.",
+    "token.label": "Token de escritura",
+    "token.help": "El comercio y ChIspA usan este token. En loopback el servidor lo imprime al arrancar. No se muestra en esta página.",
+    "tabs.label": "Vistas de la demo",
+    "tab.customer": "Cliente",
+    "tab.merchant": "Comercio",
+    "tab.chispa": "ChIspA",
+    "customer.kicker": "Simulador de WhatsApp. El total lo calcula el servidor. El QR abre `/pagar/:id`.",
+    "customer.kicker.page": "Simulador de WhatsApp. El modo demo no pide credenciales. El total lo calcula el servidor.",
+    "customer.title": "Pedido por chat",
+    "customer.message": "Mensaje",
+    "customer.placeholder": "Escribe menú, 1, carrito o pagar",
+    "customer.send": "Enviar",
+    "customer.hello": "Escribe menú para ver el catálogo.",
+    "customer.sendFail": "No se pudo enviar",
+    "customer.qrAlt": "Código QR del cobro",
+    "customer.qrCaption": "QR de cobro",
+    "merchant.kicker": "Recibos verificables, CFDI de prueba y reportes. RFC y datos fiscales no van a Stellar.",
+    "merchant.kicker.page": "Panel del comercio. Recibos verificables, CFDI de prueba y reportes. RFC y datos fiscales no van a Stellar.",
+    "merchant.title": "Asistente del comercio",
+    "merchant.chat": "Chat del comercio",
+    "merchant.help": "Escribe ayuda, ventas, reporte, csv, recibo rx_..., facturar rx_... o confirmar.",
+    "merchant.placeholder": "Escribe ayuda",
+    "merchant.reports": "Reportes",
+    "merchant.from": "Desde",
+    "merchant.to": "Hasta",
+    "merchant.viewReport": "Ver reporte",
+    "merchant.csv": "Exportar CSV",
+    "merchant.reportEmpty": "Todavía no hay un reporte.",
+    "merchant.cfdi": "CFDI 4.0 de prueba",
+    "merchant.cfdiHelp": "El modo demo genera un XML sin validez fiscal. Cada venta se factura una sola vez.",
+    "merchant.cfdiHelp.page": "El modo demo genera un XML sin validez fiscal. El sandbox del PAC solo corre con llave de prueba. Cada venta se factura una sola vez.",
+    "merchant.issuer": "RFC del emisor",
+    "merchant.customerRfc": "RFC del receptor",
+    "merchant.invoiceId": "Cuenta por cobrar",
+    "merchant.saveFiscal": "Guardar datos fiscales",
+    "merchant.preview": "Preparar CFDI",
+    "merchant.confirm": "Confirmar emisión",
+    "merchant.invoiceEmpty": "Todavía no hay un CFDI.",
+    "merchant.fiscalSaved": "Datos fiscales guardados en el servidor. No se publican en Stellar.",
+    "merchant.download": "Descargar",
+    "merchant.document": "Documento",
+    "chispa.kicker": "La tesorería conserva los fondos y ChIspA gasta con un allowance que vence.",
+    "chispa.kicker.page": "Demo en Stellar Testnet. La tesorería conserva los fondos y ChIspA gasta con un allowance que vence.",
+    "chispa.title": "Agente de reabasto",
+    "chispa.lead": "Después de varias ventas, ChIspA propone pagar insumos a un proveedor de prueba. Un pago grande espera la aprobación del comercio.",
+    "chispa.refresh": "Actualizar estado",
+    "chispa.allowance": "Otorgar allowance a chispa",
+    "chispa.loading": "Cargando estado del agente.",
+    "chispa.propose": "Proponer reabasto",
+    "chispa.pay": "Pagar proveedor",
+    "chispa.approve": "Aprobar pago grande",
+    "chispa.report": "Reporte contable",
+    "chispa.reportEmpty": "Todavía no hay gastos del agente.",
+    "chispa.canPropose": "Hay {sales} ventas liquidadas. ChIspA puede proponer el reabasto.",
+    "chispa.needSales": "Hay {sales} ventas liquidadas. Hacen falta {min} para proponer.",
+    "chispa.allowanceOk": "Allowance vigente: {units} unidades, vence en el ledger {ledger}.",
+    "chispa.needPropose": "Primero propone el reabasto.",
+    "chispa.awaiting": "El pago grande quedó preparado y espera aprobación del comercio.",
+    "chispa.paid": "Pago enviado. Hash del gasto: {hash}.",
+    "chispa.noPending": "No hay un pago pendiente.",
+    "chispa.approved": "Pago aprobado. Hash del gasto: {hash}.",
+    "chispa.pending": "pendiente",
+    "pay.kicker": "Demo de cobro. El pago bancario es simulado y no mueve pesos reales.",
+    "pay.title": "Pagar pedido",
+    "pay.loading": "Cargando el cobro.",
+    "pay.simulate": "Simular pago",
+    "pay.paid": "Pago confirmado.",
+    "pay.expired": "Este cobro venció. Pide uno nuevo en el chat.",
+    "pay.open": "Cobro abierto. Revisa el total y simula el pago.",
+    "pay.missing": "No encontramos este cobro.",
+    "pay.confirming": "Confirmando el pago simulado.",
+    "pay.expiredShort": "Este cobro venció.",
+    "pay.failed": "No se pudo pagar.",
+    "pay.expires": "Vence {when}",
+    "pay.expert": "Ver registro en Stellar Expert Testnet",
+    "verify.kicker": "La página recalcula el hash del recibo y lo compara con el contrato. RFC y datos fiscales no aparecen aquí.",
+    "verify.title": "Verificar recibo",
+    "verify.loading": "Cargando el recibo.",
+    "verify.ok": "Recibo verificado.",
+    "verify.bad": "El recibo no coincide.",
+    "verify.missing": "No se encontró el recibo.",
+    "verify.fail": "No se pudo verificar el recibo.",
+    "verify.hashLocalRecalc": "Hash recalculado: {hash}",
+    "verify.hashLocal": "Hash local: {hash}",
+    "verify.hashChain": "Hash del contrato: {hash}",
+    "verify.chain": "Cadena: {status}",
+    "verify.pdf": "Descargar PDF",
+    "verify.expert": "Ver en Stellar Expert",
+    "doc.panel": "CHI$PAZ0 · Panel de demo",
+    "doc.customer": "CHI$PAZ0 · Cliente",
+    "doc.merchant": "CHI$PAZ0 · Asistente del comercio",
+    "doc.chispa": "CHI$PAZ0 · Agente con wallet",
+    "doc.pay": "CHI$PAZ0 · Pagar",
+    "doc.verify": "CHI$PAZ0 · Verificar recibo",
+    "item.cafe": "Café de olla",
+    "item.concha": "Concha",
+    "item.jamaica": "Agua de jamaica",
+    "item.combo": "Combo desayuno",
+    "error.generic": "No se pudo completar la acción.",
+    "error.unauthorized": "Falta el token de escritura o no es válido.",
+    "error.session_failed": "No se pudo abrir la sesión.",
+    "error.session_not_found": "No se encontró la sesión.",
+    "error.rate_limited": "Hay demasiadas solicitudes. Espera un momento.",
+    "error.charge_not_found": "No encontramos este cobro.",
+    "error.charge_expired": "Este cobro venció.",
+    "error.report_failed": "No se pudo cargar el reporte.",
+    "error.csv_failed": "No se pudo exportar el CSV.",
+    "error.fiscal_failed": "No se pudieron guardar los datos fiscales.",
+    "error.invoice_failed": "No se pudo preparar el CFDI.",
+    "error.request_failed": "No se pudo completar la solicitud.",
+    "error.receipt_not_found": "No se encontró el recibo.",
+    "error.blob_unconfigured": "El almacenamiento de la demo no está configurado.",
+    "error.internal_error": "Ocurrió un error interno.",
+  },
+  en: {
+    "lang.label": "Language",
+    "lang.es": "Español",
+    "lang.en": "English",
+    "nav.panel": "Panel",
+    "nav.merchant": "Assistant",
+    "nav.customer": "Customer",
+    "nav.chispa": "ChIspA",
+    "nav.back": "Back to chat",
+    "nav.sections": "Sections",
+    "panel.kicker": "Hackathon demo on Stellar Testnet. The payer does not use a wallet or pay gas. WhatsApp, the bank payment, and the sample CFDI can run in demo mode.",
+    "panel.title": "CHI$PAZ0",
+    "panel.lead": "One panel with three views: the customer orders and pays, the merchant sees receipts and reports, and ChIspA proposes restocking.",
+    "token.label": "Write token",
+    "token.help": "The merchant and ChIspA use this token. On loopback the server prints it at startup. It is not shown on this page.",
+    "tabs.label": "Demo views",
+    "tab.customer": "Customer",
+    "tab.merchant": "Merchant",
+    "tab.chispa": "ChIspA",
+    "customer.kicker": "WhatsApp simulator. The server calculates the total. The QR opens `/pagar/:id`.",
+    "customer.kicker.page": "WhatsApp simulator. Demo mode does not ask for credentials. The server calculates the total.",
+    "customer.title": "Order by chat",
+    "customer.message": "Message",
+    "customer.placeholder": "Type menu, 1, cart, or pay",
+    "customer.send": "Send",
+    "customer.hello": "Type menu to see the catalog.",
+    "customer.sendFail": "Could not send",
+    "customer.qrAlt": "Charge QR code",
+    "customer.qrCaption": "Charge QR",
+    "merchant.kicker": "Verifiable receipts, sample CFDI, and reports. RFC and tax data do not go to Stellar.",
+    "merchant.kicker.page": "Merchant panel. Verifiable receipts, sample CFDI, and reports. RFC and tax data do not go to Stellar.",
+    "merchant.title": "Merchant assistant",
+    "merchant.chat": "Merchant chat",
+    "merchant.help": "Type help, sales, report, csv, receipt rx_..., invoice rx_..., or confirm.",
+    "merchant.placeholder": "Type help",
+    "merchant.reports": "Reports",
+    "merchant.from": "From",
+    "merchant.to": "To",
+    "merchant.viewReport": "View report",
+    "merchant.csv": "Export CSV",
+    "merchant.reportEmpty": "There is no report yet.",
+    "merchant.cfdi": "Sample CFDI 4.0",
+    "merchant.cfdiHelp": "Demo mode creates XML with no tax validity. Each sale is invoiced only once.",
+    "merchant.cfdiHelp.page": "Demo mode creates XML with no tax validity. The PAC sandbox runs only with a test key. Each sale is invoiced only once.",
+    "merchant.issuer": "Issuer RFC",
+    "merchant.customerRfc": "Recipient RFC",
+    "merchant.invoiceId": "Receivable",
+    "merchant.saveFiscal": "Save tax details",
+    "merchant.preview": "Prepare CFDI",
+    "merchant.confirm": "Confirm issuance",
+    "merchant.invoiceEmpty": "There is no CFDI yet.",
+    "merchant.fiscalSaved": "Tax details saved on the server. They are not published on Stellar.",
+    "merchant.download": "Download",
+    "merchant.document": "Document",
+    "chispa.kicker": "The treasury keeps the funds and ChIspA spends with an allowance that expires.",
+    "chispa.kicker.page": "Demo on Stellar Testnet. The treasury keeps the funds and ChIspA spends with an allowance that expires.",
+    "chispa.title": "Restock agent",
+    "chispa.lead": "After several sales, ChIspA proposes paying a test supplier for supplies. A large payment waits for merchant approval.",
+    "chispa.refresh": "Refresh status",
+    "chispa.allowance": "Grant allowance to chispa",
+    "chispa.loading": "Loading agent status.",
+    "chispa.propose": "Propose restock",
+    "chispa.pay": "Pay supplier",
+    "chispa.approve": "Approve large payment",
+    "chispa.report": "Accounting report",
+    "chispa.reportEmpty": "There is no agent spend yet.",
+    "chispa.canPropose": "There are {sales} settled sales. ChIspA can propose a restock.",
+    "chispa.needSales": "There are {sales} settled sales. {min} are needed to propose.",
+    "chispa.allowanceOk": "Allowance active: {units} units, expires at ledger {ledger}.",
+    "chispa.needPropose": "Propose the restock first.",
+    "chispa.awaiting": "The large payment is prepared and waits for merchant approval.",
+    "chispa.paid": "Payment sent. Spend hash: {hash}.",
+    "chispa.noPending": "There is no pending payment.",
+    "chispa.approved": "Payment approved. Spend hash: {hash}.",
+    "chispa.pending": "pending",
+    "pay.kicker": "Charge demo. The bank payment is simulated and does not move real pesos.",
+    "pay.title": "Pay order",
+    "pay.loading": "Loading the charge.",
+    "pay.simulate": "Simulate payment",
+    "pay.paid": "Payment confirmed.",
+    "pay.expired": "This charge expired. Request a new one in the chat.",
+    "pay.open": "Charge open. Review the total and simulate the payment.",
+    "pay.missing": "We could not find this charge.",
+    "pay.confirming": "Confirming the simulated payment.",
+    "pay.expiredShort": "This charge expired.",
+    "pay.failed": "Could not pay.",
+    "pay.expires": "Expires {when}",
+    "pay.expert": "View record on Stellar Expert Testnet",
+    "verify.kicker": "This page recomputes the receipt hash and compares it with the contract. RFC and tax data do not appear here.",
+    "verify.title": "Verify receipt",
+    "verify.loading": "Loading the receipt.",
+    "verify.ok": "Receipt verified.",
+    "verify.bad": "The receipt does not match.",
+    "verify.missing": "Receipt not found.",
+    "verify.fail": "Could not verify the receipt.",
+    "verify.hashLocalRecalc": "Recomputed hash: {hash}",
+    "verify.hashLocal": "Local hash: {hash}",
+    "verify.hashChain": "Contract hash: {hash}",
+    "verify.chain": "Chain: {status}",
+    "verify.pdf": "Download PDF",
+    "verify.expert": "View on Stellar Expert",
+    "doc.panel": "CHI$PAZ0 · Demo panel",
+    "doc.customer": "CHI$PAZ0 · Customer",
+    "doc.merchant": "CHI$PAZ0 · Merchant assistant",
+    "doc.chispa": "CHI$PAZ0 · Agent with wallet",
+    "doc.pay": "CHI$PAZ0 · Pay",
+    "doc.verify": "CHI$PAZ0 · Verify receipt",
+    "item.cafe": "Pot coffee",
+    "item.concha": "Concha",
+    "item.jamaica": "Hibiscus water",
+    "item.combo": "Breakfast combo",
+    "error.generic": "Could not complete the action.",
+    "error.unauthorized": "The write token is missing or invalid.",
+    "error.session_failed": "Could not open the session.",
+    "error.session_not_found": "Session not found.",
+    "error.rate_limited": "Too many requests. Wait a moment.",
+    "error.charge_not_found": "We could not find this charge.",
+    "error.charge_expired": "This charge expired.",
+    "error.report_failed": "Could not load the report.",
+    "error.csv_failed": "Could not export the CSV.",
+    "error.fiscal_failed": "Could not save the tax details.",
+    "error.invoice_failed": "Could not prepare the CFDI.",
+    "error.request_failed": "Could not complete the request.",
+    "error.receipt_not_found": "Receipt not found.",
+    "error.blob_unconfigured": "Demo storage is not configured.",
+    "error.internal_error": "An internal error occurred.",
+  },
+};
+
+export function currentLang() {
+  return localStorage.getItem(STORAGE_KEY) === "en" ? "en" : "es";
+}
+
+export function t(key, vars = {}) {
+  const table = DICT[currentLang()] || DICT.es;
+  let text = table[key] || DICT.es[key] || key;
+  for (const [name, value] of Object.entries(vars)) {
+    text = text.replaceAll(`{${name}}`, String(value));
+  }
+  return text;
+}
+
+const ITEM_KEYS = {
+  "Café de olla": "item.cafe",
+  Concha: "item.concha",
+  "Agua de jamaica": "item.jamaica",
+  "Combo desayuno": "item.combo",
+  "Pot coffee": "item.cafe",
+  "Hibiscus water": "item.jamaica",
+  "Breakfast combo": "item.combo",
+};
+
+export function itemName(name) {
+  const key = ITEM_KEYS[name];
+  return key ? t(key) : name;
+}
+
+export function apiError(code, fallback = "error.generic") {
+  if (!code) return t(fallback);
+  const key = `error.${code}`;
+  const table = DICT[currentLang()] || DICT.es;
+  if (table[key] || DICT.es[key]) return t(key);
+  return String(code);
+}
+
+export function lockLive(el) {
+  if (el) el.dataset.i18nLock = "1";
+}
+
+export function showEmpty(el, key) {
+  if (!el) return;
+  delete el.dataset.i18nLock;
+  el.dataset.i18n = key;
+  el.textContent = t(key);
+}
+
+export function langHeaders(extra = {}) {
+  return { ...extra, "x-chispa-lang": currentLang() };
+}
+
+export function applyI18n(root = document) {
+  const lang = currentLang();
+  document.documentElement.lang = lang;
+  const titleKey = document.body?.dataset?.titleKey;
+  if (titleKey) document.title = t(titleKey);
+  for (const el of root.querySelectorAll("[data-i18n]")) {
+    if (el.dataset.i18nLock === "1") continue;
+    el.textContent = t(el.dataset.i18n);
+  }
+  for (const el of root.querySelectorAll("[data-i18n-placeholder]")) {
+    el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
+  }
+  for (const el of root.querySelectorAll("[data-i18n-aria]")) {
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
+  }
+  for (const btn of root.querySelectorAll("[data-lang]")) {
+    const selected = btn.dataset.lang === lang;
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+}
+
+export function mountLangToggle() {
+  if (document.querySelector(".lang-toggle")) {
+    applyI18n();
+    return;
+  }
+  const bar = document.createElement("div");
+  bar.className = "lang-toggle";
+  bar.setAttribute("role", "group");
+  bar.dataset.i18nAria = "lang.label";
+  bar.innerHTML = `
+    <button type="button" data-lang="es" aria-pressed="true">Español</button>
+    <button type="button" data-lang="en" aria-pressed="false">English</button>
+  `;
+  const main = document.querySelector("main");
+  const brand = main?.querySelector(".site-brand");
+  if (brand) brand.after(bar);
+  else main?.prepend(bar);
+  bar.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-lang]");
+    if (!btn) return;
+    localStorage.setItem(STORAGE_KEY, btn.dataset.lang === "en" ? "en" : "es");
+    applyI18n();
+    window.dispatchEvent(new Event("chispa-lang"));
+  });
+  applyI18n();
+}
+
+mountLangToggle();

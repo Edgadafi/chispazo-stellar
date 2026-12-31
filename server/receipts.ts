@@ -10,6 +10,7 @@ import { saltedHashHex } from "./hash.js";
 import { formatMxn, receiptText, type PublicCharge } from "./orders.js";
 import { chainConfigured, readReceivableOnChain } from "./relayer.js";
 import { qrPng } from "./qr.js";
+import { t } from "./lang.js";
 
 export type ReceiptVerification = {
   id: string;
@@ -104,7 +105,7 @@ export async function verifyReceipt(receivableId: string): Promise<ReceiptVerifi
       verified: false,
       chain_status: "unavailable",
       stellar_expert_url: null,
-      note: "No hay un recibo con ese identificador.",
+      note: t("No hay un recibo con ese identificador.", "There is no receipt with that identifier."),
     };
   }
   const paid = receivable.status === "settled" || receivable.status === "allocated";
@@ -114,23 +115,37 @@ export async function verifyReceipt(receivableId: string): Promise<ReceiptVerifi
   let chainHash: string | null = null;
   let chainMatch: boolean | null = null;
   let chainStatus: ReceiptVerification["chain_status"] = receivable.chain_status;
-  let note = "La reserva fiscal es una estimación. RFC y datos fiscales no están en este recibo.";
+  let note = t(
+    "La reserva fiscal es una estimación. RFC y datos fiscales no están en este recibo.",
+    "The tax reserve is an estimate. RFC and tax data are not on this receipt.",
+  );
   if (chainConfigured()) {
     try {
       const onChain = await readReceivableOnChain(receivableId);
       chainHash = onChain?.receipt_hash ?? null;
       chainMatch = Boolean(recomputed && chainHash && recomputed === chainHash);
       chainStatus = onChain ? "submitted" : "unavailable";
-      if (!onChain) note = "El contrato no devolvió la cuenta. No se marca como verificado.";
+      if (!onChain) {
+        note = t(
+          "El contrato no devolvió la cuenta. No se marca como verificado.",
+          "The contract did not return the receivable. It is not marked verified.",
+        );
+      }
     } catch {
       chainStatus = "unavailable";
       chainMatch = false;
-      note = "No se pudo leer el contrato. No se marca como verificado.";
+      note = t(
+        "No se pudo leer el contrato. No se marca como verificado.",
+        "The contract could not be read. It is not marked verified.",
+      );
     }
   } else {
     chainMatch = null;
     chainStatus = "local_only";
-    note = "Sin contrato desplegado. La comparación usa el hash local. RFC y datos fiscales no van a la cadena.";
+    note = t(
+      "Sin contrato desplegado. La comparación usa el hash local. RFC y datos fiscales no van a la cadena.",
+      "No contract is deployed. Comparison uses the local hash. RFC and tax data do not go on chain.",
+    );
   }
   const verified = Boolean(
     paid &&
@@ -174,19 +189,22 @@ export async function receiptPdf(receivableId: string, publicOrigin: string): Pr
     doc.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
-    doc.fontSize(18).text("Recibo ChIspA", { align: "left" });
+    doc.fontSize(18).text(t("Recibo ChIspA", "ChIspA receipt"), { align: "left" });
     doc.moveDown(0.4);
-    doc.fontSize(10).fillColor("#334155").text("Demo de hackathon. El pago bancario es simulado.");
+    doc.fontSize(10).fillColor("#334155").text(t("Demo de hackathon. El pago bancario es simulado.", "Hackathon demo. The bank payment is simulated."));
     doc.moveDown();
     doc.fillColor("#0f172a").fontSize(11).text(payload);
     doc.moveDown();
-    doc.fontSize(10).text(`Hash del recibo: ${hash}`);
-    doc.text(`Verificar: ${verifyUrl}`);
+    doc.fontSize(10).text(`${t("Hash del recibo", "Receipt hash")}: ${hash}`);
+    doc.text(`${t("Verificar", "Verify")}: ${verifyUrl}`);
     doc.moveDown();
     doc.image(qr, { width: 160 });
     doc.moveDown();
     doc.fontSize(9).fillColor("#334155").text(
-      "El QR abre /verificar. Esa página recalcula el hash y lo compara con el contrato. RFC y datos fiscales no van en este PDF.",
+      t(
+        "El QR abre /verificar. Esa página recalcula el hash y lo compara con el contrato. RFC y datos fiscales no van en este PDF.",
+        "The QR opens /verificar. That page recomputes the hash and compares it with the contract. RFC and tax data are not on this PDF.",
+      ),
     );
     doc.end();
   });

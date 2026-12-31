@@ -1,3 +1,5 @@
+import { apiError, langHeaders, lockLive, t } from "./i18n.js";
+
 const view = document.querySelector("[role='tabpanel'][data-view='comercio']")
   || document.querySelector("main[data-view='comercio']")
   || document;
@@ -19,7 +21,7 @@ function token() {
 }
 
 function authHeaders(json = false) {
-  const headers = { authorization: `Bearer ${token()}` };
+  const headers = langHeaders({ authorization: `Bearer ${token()}` });
   if (json) headers["content-type"] = "application/json";
   return headers;
 }
@@ -52,7 +54,7 @@ async function ensureSession() {
     body: JSON.stringify(sessionId ? { session_id: sessionId } : {}),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "session_failed");
+  if (!res.ok) throw new Error(apiError(data.error, "error.session_failed"));
   sessionId = data.session_id;
   sessionStorage.setItem("chispa_merchant_session", sessionId);
 }
@@ -73,8 +75,8 @@ async function poll() {
       if (part.type === "document") {
         const link = document.createElement("a");
         link.href = part.url;
-        link.textContent = part.filename || "Descargar";
-        addBubble(part.caption || "Documento", "bot", link);
+        link.textContent = part.filename || t("merchant.download");
+        addBubble(part.caption || t("merchant.document"), "bot", link);
       }
     }
   }
@@ -98,10 +100,10 @@ form?.addEventListener("submit", async (event) => {
       }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) addBubble(data.error || "No se pudo enviar", "bot");
+    if (!res.ok) addBubble(apiError(data.error, "customer.sendFail"), "bot");
     await poll();
   } catch (err) {
-    addBubble(err instanceof Error ? err.message : "No se pudo enviar", "bot");
+    addBubble(err instanceof Error ? err.message : t("customer.sendFail"), "bot");
   }
 });
 
@@ -119,17 +121,21 @@ field("load-report")?.addEventListener("click", async () => {
   try {
     const res = await fetch(`/api/comercio/reporte${periodQuery()}`, { headers: authHeaders() });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "report_failed");
+    if (!res.ok) throw Object.assign(new Error(apiError(data.error, "error.report_failed")), { code: data.error || "report_failed" });
+    lockLive(reportEl);
+    delete reportEl.dataset.errorCode;
     reportEl.textContent = JSON.stringify(data, null, 2);
   } catch (err) {
-    reportEl.textContent = err instanceof Error ? err.message : "report_failed";
+    lockLive(reportEl);
+    reportEl.dataset.errorCode = err && err.code ? err.code : "report_failed";
+    reportEl.textContent = apiError(reportEl.dataset.errorCode, "error.report_failed");
   }
 });
 
 field("download-csv")?.addEventListener("click", async () => {
   try {
     const res = await fetch(`/api/comercio/reporte.csv${periodQuery()}`, { headers: authHeaders() });
-    if (!res.ok) throw new Error("csv_failed");
+    if (!res.ok) throw Object.assign(new Error(t("error.csv_failed")), { code: "csv_failed" });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -138,7 +144,9 @@ field("download-csv")?.addEventListener("click", async () => {
     link.click();
     URL.revokeObjectURL(url);
   } catch (err) {
-    reportEl.textContent = err instanceof Error ? err.message : "csv_failed";
+    lockLive(reportEl);
+    reportEl.dataset.errorCode = err && err.code ? err.code : "csv_failed";
+    reportEl.textContent = apiError(reportEl.dataset.errorCode, "error.csv_failed");
   }
 });
 
@@ -163,10 +171,16 @@ field("save-fiscal")?.addEventListener("click", async () => {
       }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "fiscal_failed");
-    invoiceEl.textContent = "Datos fiscales guardados en el servidor. No se publican en Stellar.";
+    if (!res.ok) throw Object.assign(new Error(apiError(data.error, "error.fiscal_failed")), { code: data.error || "fiscal_failed" });
+    lockLive(invoiceEl);
+    delete invoiceEl.dataset.errorCode;
+    invoiceEl.dataset.liveKey = "merchant.fiscalSaved";
+    invoiceEl.textContent = t("merchant.fiscalSaved");
   } catch (err) {
-    invoiceEl.textContent = err instanceof Error ? err.message : "fiscal_failed";
+    lockLive(invoiceEl);
+    delete invoiceEl.dataset.liveKey;
+    invoiceEl.dataset.errorCode = err && err.code ? err.code : "fiscal_failed";
+    invoiceEl.textContent = apiError(invoiceEl.dataset.errorCode, "error.fiscal_failed");
   }
 });
 
@@ -179,10 +193,16 @@ field("preview-invoice")?.addEventListener("click", async () => {
       body: JSON.stringify({ receivable_id: receivableId }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "invoice_failed");
+    if (!res.ok) throw Object.assign(new Error(apiError(data.error, "error.invoice_failed")), { code: data.error || "invoice_failed" });
+    lockLive(invoiceEl);
+    delete invoiceEl.dataset.liveKey;
+    delete invoiceEl.dataset.errorCode;
     invoiceEl.textContent = JSON.stringify(data, null, 2);
   } catch (err) {
-    invoiceEl.textContent = err instanceof Error ? err.message : "invoice_failed";
+    lockLive(invoiceEl);
+    delete invoiceEl.dataset.liveKey;
+    invoiceEl.dataset.errorCode = err && err.code ? err.code : "invoice_failed";
+    invoiceEl.textContent = apiError(invoiceEl.dataset.errorCode, "error.invoice_failed");
   }
 });
 
@@ -195,11 +215,23 @@ field("confirm-invoice")?.addEventListener("click", async () => {
       body: JSON.stringify({ receivable_id: receivableId }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "invoice_failed");
+    if (!res.ok) throw Object.assign(new Error(apiError(data.error, "error.invoice_failed")), { code: data.error || "invoice_failed" });
+    lockLive(invoiceEl);
+    delete invoiceEl.dataset.liveKey;
+    delete invoiceEl.dataset.errorCode;
     invoiceEl.textContent = JSON.stringify(data, null, 2);
   } catch (err) {
-    invoiceEl.textContent = err instanceof Error ? err.message : "invoice_failed";
+    lockLive(invoiceEl);
+    delete invoiceEl.dataset.liveKey;
+    invoiceEl.dataset.errorCode = err && err.code ? err.code : "invoice_failed";
+    invoiceEl.textContent = apiError(invoiceEl.dataset.errorCode, "error.invoice_failed");
   }
+});
+
+window.addEventListener("chispa-lang", () => {
+  if (invoiceEl?.dataset.liveKey) invoiceEl.textContent = t(invoiceEl.dataset.liveKey);
+  if (invoiceEl?.dataset.errorCode) invoiceEl.textContent = apiError(invoiceEl.dataset.errorCode, "error.invoice_failed");
+  if (reportEl?.dataset.errorCode) reportEl.textContent = apiError(reportEl.dataset.errorCode, "error.report_failed");
 });
 
 document.getElementById("write-token")?.addEventListener("change", () => {
