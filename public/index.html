@@ -13,7 +13,8 @@
   </script>
 </head>
 <body data-title-key="doc.panel">
-  <main class="wrap panel">
+  <a class="skip-link" href="#contenido" data-i18n="skip.content">Saltar al contenido</a>
+  <main class="wrap panel" id="contenido">
     <div class="site-brand">
       <div class="brand-lockup-stage">
         <svg class="brand-orbit-motion brand-orbit-back" viewBox="0 0 704 717" aria-hidden="true" focusable="false">
@@ -46,24 +47,44 @@
       </div>
       <p class="brand-tagline" data-i18n-lock="1">Para el comercio de calle en LATAM</p>
     </div>
-    <p class="muted" data-i18n="panel.kicker">Demo de hackathon en Stellar Testnet. El pagador no usa wallet ni paga gas. WhatsApp, el pago bancario y el CFDI de prueba pueden correr en modo demo.</p>
-    <h1 data-i18n="panel.lead">Un solo panel con las tres vistas: el cliente pide y paga, el comercio ve recibos y reportes, y ChIspA propone el reabasto.</h1>
+    <section class="hero">
+      <h1 data-i18n="panel.hero">Cobra con un QR. Tu cliente no necesita wallet.</h1>
+      <p class="lead" data-i18n="panel.lead">Para puestos y tienditas: toma el pedido, cobra, guarda el recibo y sabe qué reabastecer.</p>
+      <button type="button" class="hero-cta" id="try-sale" data-i18n="panel.try">Probar una venta</button>
+      <p class="demo-note" data-i18n="panel.kicker">Demo de hackathon en Stellar Testnet. El pagador no usa wallet ni paga gas. El pago bancario es simulado y no mueve pesos reales. WhatsApp y el CFDI de prueba pueden correr en modo demo.</p>
+    </section>
 
-    <section class="card">
+    <details class="card token-card">
+      <summary data-i18n="token.summary">Acceso del comercio</summary>
       <label for="write-token" data-i18n="token.label">Token de escritura</label>
       <input id="write-token" type="password" autocomplete="off" />
       <p class="muted" data-i18n="token.help">El comercio y ChIspA usan este token. En loopback el servidor lo imprime al arrancar. No se muestra en esta página.</p>
-    </section>
+    </details>
 
     <div class="tabs" role="tablist" data-i18n-aria="tabs.label" aria-label="Vistas de la demo">
-      <button type="button" class="tab" role="tab" id="tab-cliente" aria-controls="view-cliente" aria-selected="true" data-view="cliente" data-i18n="tab.customer">Cliente</button>
-      <button type="button" class="tab" role="tab" id="tab-comercio" aria-controls="view-comercio" aria-selected="false" tabindex="-1" data-view="comercio" data-i18n="tab.merchant">Comercio</button>
-      <button type="button" class="tab" role="tab" id="tab-chispa" aria-controls="view-chispa" aria-selected="false" tabindex="-1" data-view="chispa" data-i18n="tab.chispa">ChIspA</button>
+      <button type="button" class="tab" role="tab" id="tab-cliente" aria-controls="view-cliente" aria-selected="true" data-view="cliente">
+        <strong data-i18n="tab.customer">Cliente</strong>
+        <span class="tab-hint" data-i18n="tab.customerHint">Pide y paga</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tab-comercio" aria-controls="view-comercio" aria-selected="false" tabindex="-1" data-view="comercio">
+        <strong data-i18n="tab.merchant">Comercio</strong>
+        <span class="tab-hint" data-i18n="tab.merchantHint">Recibos y reportes</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tab-chispa" aria-controls="view-chispa" aria-selected="false" tabindex="-1" data-view="chispa">
+        <strong data-i18n="tab.chispa">ChIspA</strong>
+        <span class="tab-hint" data-i18n="tab.chispaHint">Qué reabastecer</span>
+      </button>
     </div>
 
     <section class="view chat" role="tabpanel" id="view-cliente" data-view="cliente" aria-labelledby="tab-cliente">
+      <ol class="steps" data-steps data-i18n-aria="steps.label" aria-label="Pasos de la venta">
+        <li data-step="1" class="on current" aria-current="step" data-i18n="step.order">1. Pide</li>
+        <li data-step="2" data-i18n="step.pay">2. Paga</li>
+        <li data-step="3" data-i18n="step.receipt">3. Recibo</li>
+      </ol>
       <p class="muted" data-i18n="customer.kicker">Simulador de WhatsApp. El total lo calcula el servidor. El QR abre `/pagar/:id`.</p>
       <h2 data-i18n="customer.title">Pedido por chat</h2>
+      <p class="empty-state" data-field="chat-empty" data-i18n="customer.empty">El chat está listo. Escribe menú para ver el catálogo real de la demo.</p>
       <div data-field="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form data-field="composer" class="composer">
         <label class="muted" for="cliente-text" data-i18n="customer.message">Mensaje</label>
@@ -95,7 +116,7 @@
         <input id="to" data-field="to" type="date" />
         <button type="button" data-field="load-report" data-i18n="merchant.viewReport">Ver reporte</button>
         <button type="button" data-field="download-csv" class="btn-secondary" data-i18n="merchant.csv">Exportar CSV</button>
-        <pre data-field="report" class="muted" data-i18n="merchant.reportEmpty">Todavía no hay un reporte.</pre>
+        <pre data-field="report" class="muted empty-state" data-i18n="merchant.reportEmpty">Todavía no hay un reporte.</pre>
       </section>
 
       <section class="card">
@@ -110,7 +131,7 @@
         <button type="button" data-field="save-fiscal" class="btn-secondary" data-i18n="merchant.saveFiscal">Guardar datos fiscales</button>
         <button type="button" data-field="preview-invoice" data-i18n="merchant.preview">Preparar CFDI</button>
         <button type="button" data-field="confirm-invoice" data-i18n="merchant.confirm">Confirmar emisión</button>
-        <pre data-field="invoice" class="muted" data-i18n="merchant.invoiceEmpty">Todavía no hay un CFDI.</pre>
+        <pre data-field="invoice" class="muted empty-state" data-i18n="merchant.invoiceEmpty">Todavía no hay un CFDI.</pre>
       </section>
     </section>
 
@@ -125,7 +146,7 @@
       </section>
 
       <section class="card" aria-live="polite">
-        <p data-field="status" class="muted" data-i18n="chispa.loading">Cargando estado del agente.</p>
+        <p data-field="status" class="muted" role="status" data-i18n="chispa.loading">Cargando estado del agente.</p>
         <pre data-field="detail" hidden></pre>
       </section>
 
@@ -137,7 +158,7 @@
 
       <section class="card">
         <h2 data-i18n="chispa.report">Reporte contable</h2>
-        <pre data-field="report" class="muted" data-i18n="chispa.reportEmpty">Todavía no hay gastos del agente.</pre>
+        <pre data-field="report" class="muted empty-state" data-i18n="chispa.reportEmpty">Todavía no hay gastos del agente.</pre>
       </section>
     </section>
   </main>

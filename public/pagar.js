@@ -17,6 +17,16 @@ function money(cents) {
   return (cents / 100).toLocaleString(locale, { style: "currency", currency: "MXN" });
 }
 
+function setSteps(step) {
+  for (const item of document.querySelectorAll("[data-steps] [data-step]")) {
+    const n = Number(item.dataset.step);
+    item.classList.toggle("on", n <= step);
+    item.classList.toggle("current", n === step);
+    if (n === step) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  }
+}
+
 function render(charge) {
   lastCharge = charge;
   lockLive(statusEl);
@@ -36,6 +46,7 @@ function render(charge) {
     statusEl.className = "status-ok";
     payBtn.disabled = true;
     payBtn.hidden = true;
+    setSteps(3);
     if (charge.receipt) {
       receiptEl.hidden = false;
       receiptEl.textContent = charge.receipt;
@@ -44,11 +55,13 @@ function render(charge) {
     statusEl.textContent = t("pay.expired");
     statusEl.className = "status-bad";
     payBtn.disabled = true;
+    setSteps(2);
   } else {
     statusEl.textContent = t("pay.open");
     statusEl.className = "muted";
     payBtn.disabled = false;
     payBtn.hidden = false;
+    setSteps(2);
   }
   expertEl.innerHTML = "";
   if (charge.stellar_expert_url) {
@@ -70,6 +83,7 @@ async function load() {
     statusEl.textContent = t("pay.missing");
     statusEl.className = "status-bad";
     payBtn.disabled = true;
+    setSteps(2);
     return;
   }
   render(data);
@@ -78,6 +92,7 @@ async function load() {
 payBtn?.addEventListener("click", async () => {
   payBtn.disabled = true;
   lockLive(statusEl);
+  statusEl.className = "muted";
   statusEl.textContent = t("pay.confirming");
   const res = await fetch(`/api/pagar/${encodeURIComponent(receivableId)}/simular?t=${encodeURIComponent(token)}`, {
     method: "POST",

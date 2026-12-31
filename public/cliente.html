@@ -13,7 +13,8 @@
   </script>
 </head>
 <body data-title-key="doc.customer">
-  <main class="wrap chat" data-view="cliente">
+  <a class="skip-link" href="#contenido" data-i18n="skip.content">Saltar al contenido</a>
+  <main class="wrap chat" id="contenido" data-view="cliente">
     <div class="site-brand">
       <div class="brand-lockup-stage">
         <svg class="brand-orbit-motion brand-orbit-back" viewBox="0 0 704 717" aria-hidden="true" focusable="false">
@@ -52,8 +53,14 @@
       <a href="/cliente" aria-current="page" data-i18n="nav.customer">Cliente</a>
       <a href="/chispa" data-i18n="nav.chispa">ChIspA</a>
     </nav>
+    <ol class="steps" data-steps data-i18n-aria="steps.label" aria-label="Pasos de la venta">
+      <li data-step="1" class="on current" aria-current="step" data-i18n="step.order">1. Pide</li>
+      <li data-step="2" data-i18n="step.pay">2. Paga</li>
+      <li data-step="3" data-i18n="step.receipt">3. Recibo</li>
+    </ol>
     <p class="muted" data-i18n="customer.kicker.page">Simulador de WhatsApp. El modo demo no pide credenciales. El total lo calcula el servidor.</p>
     <h1 data-i18n="customer.title">Pedido por chat</h1>
+    <p class="empty-state" id="chat-empty" data-i18n="customer.empty">El chat está listo. Escribe menú para ver el catálogo real de la demo.</p>
     <div id="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
     <form id="composer" class="composer">
       <label class="muted" for="text" data-i18n="customer.message">Mensaje</label>

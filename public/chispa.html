@@ -13,7 +13,8 @@
   </script>
 </head>
 <body data-title-key="doc.chispa">
-  <main class="wrap" data-view="chispa">
+  <a class="skip-link" href="#contenido" data-i18n="skip.content">Saltar al contenido</a>
+  <main class="wrap" id="contenido" data-view="chispa">
     <div class="site-brand">
       <div class="brand-lockup-stage">
         <svg class="brand-orbit-motion brand-orbit-back" viewBox="0 0 704 717" aria-hidden="true" focusable="false">
@@ -64,7 +65,7 @@
     </section>
 
     <section class="card" aria-live="polite">
-      <p id="status" class="muted" data-i18n="chispa.loading">Cargando estado del agente.</p>
+      <p id="status" class="muted" role="status" data-i18n="chispa.loading">Cargando estado del agente.</p>
       <pre id="detail" hidden></pre>
     </section>
 
@@ -76,7 +77,7 @@
 
     <section class="card">
       <h2 data-i18n="chispa.report">Reporte contable</h2>
-      <pre id="report" class="muted" data-i18n="chispa.reportEmpty">Todavía no hay gastos del agente.</pre>
+      <pre id="report" class="muted empty-state" data-i18n="chispa.reportEmpty">Todavía no hay gastos del agente.</pre>
     </section>
   </main>
   <script type="module" src="/i18n.js"></script>

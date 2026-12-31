@@ -13,7 +13,8 @@
   </script>
 </head>
 <body data-title-key="doc.pay">
-  <main class="wrap">
+  <a class="skip-link" href="#contenido" data-i18n="skip.content">Saltar al contenido</a>
+  <main class="wrap" id="contenido">
     <div class="site-brand">
       <div class="brand-lockup-stage">
         <svg class="brand-orbit-motion brand-orbit-back" viewBox="0 0 704 717" aria-hidden="true" focusable="false">
@@ -50,12 +51,17 @@
       <a href="/" data-i18n="nav.panel">Panel</a>
       <a href="/cliente" data-i18n="nav.back">Volver al chat</a>
     </nav>
-    <p class="muted" data-i18n="pay.kicker">Demo de cobro. El pago bancario es simulado y no mueve pesos reales.</p>
+    <ol class="steps" data-steps data-i18n-aria="steps.label" aria-label="Pasos de la venta">
+      <li data-step="1" class="on" data-i18n="step.order">1. Pide</li>
+      <li data-step="2" class="on current" aria-current="step" data-i18n="step.pay">2. Paga</li>
+      <li data-step="3" data-i18n="step.receipt">3. Recibo</li>
+    </ol>
+    <p class="demo-note" data-i18n="pay.kicker">Demo de cobro. El pago bancario es simulado y no mueve pesos reales. El pagador no usa wallet ni paga gas.</p>
     <h1 data-i18n="pay.title">Pagar pedido</h1>
-    <section class="card" aria-live="polite">
-      <p id="status" class="muted" data-i18n="pay.loading">Cargando el cobro.</p>
+    <section class="card pay-card" aria-live="polite">
+      <p id="status" class="muted" role="status" data-i18n="pay.loading">Cargando el cobro.</p>
       <p id="amount" class="amount" hidden></p>
-      <ul id="items"></ul>
+      <ul id="items" class="pay-items"></ul>
       <p id="expiry" class="muted"></p>
       <pre id="receipt" hidden></pre>
       <p id="expert"></p>

@@ -10,9 +10,29 @@ function field(name) {
 const thread = field("thread");
 const form = field("composer");
 const input = field("text");
+const emptyEl = field("chat-empty") || document.getElementById("chat-empty");
 let sessionId = sessionStorage.getItem("chispa_session") || "";
 let after = 0;
 let seen = new Set();
+
+function setSteps(step) {
+  for (const item of document.querySelectorAll("[data-steps] [data-step]")) {
+    const n = Number(item.dataset.step);
+    item.classList.toggle("on", n <= step);
+    item.classList.toggle("current", n === step);
+    if (n === step) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  }
+}
+
+function refreshSaleUi() {
+  const text = thread?.textContent || "";
+  let step = 1;
+  if (/\/pagar\//.test(text) || thread?.querySelector("img")) step = 2;
+  if (/Pago confirmado|Payment confirmed/.test(text)) step = 3;
+  setSteps(step);
+  if (emptyEl) emptyEl.hidden = Boolean(thread?.querySelector(".bubble"));
+}
 
 function addBubble(text, who, imageUrl, hello = false) {
   const bubble = document.createElement("div");
@@ -39,6 +59,7 @@ function addBubble(text, who, imageUrl, hello = false) {
   }
   thread.append(bubble);
   thread.scrollTop = thread.scrollHeight;
+  refreshSaleUi();
 }
 
 async function ensureSession() {
@@ -74,7 +95,12 @@ async function poll() {
 form?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) {
+    input?.setAttribute("aria-invalid", "true");
+    input?.focus();
+    return;
+  }
+  input?.removeAttribute("aria-invalid");
   addBubble(text, "me");
   input.value = "";
   const res = await fetch("/api/cliente/mensaje", {
@@ -93,9 +119,11 @@ form?.addEventListener("submit", async (event) => {
 
 await ensureSession();
 addBubble(t("customer.hello"), "bot", undefined, true);
+refreshSaleUi();
 window.addEventListener("chispa-lang", () => {
   const hello = thread?.querySelector("[data-hello]");
   if (hello) hello.textContent = t("customer.hello");
+  refreshSaleUi();
 });
 setInterval(() => {
   poll().catch(() => undefined);
