@@ -11,6 +11,8 @@ assert.equal(needsPersistedDb("GET", "/api/cliente/mensajes"), true);
 assert.equal(needsPersistedDb("GET", "/api/pagar/ord_abc"), true);
 assert.equal(needsPersistedDb("POST", "/api/cliente/sesion"), true);
 assert.equal(needsPersistedDb("POST", "/health"), false);
+assert.equal(needsPersistedDb("HEAD", "/api/cliente/mensajes"), false);
+assert.equal(needsPersistedDb("HEAD", "/api/comercio/fiscal"), false);
 assert.equal(requiresWriteAuth("POST", "/api/stellar/receivables"), true);
 assert.equal(requiresWriteAuth("POST", "/api/cliente/mensaje"), false);
 assert.equal(requiresWriteAuth("GET", "/api/comercio/reporte"), true);

@@ -31,6 +31,8 @@ function req(method: string, url: string, headers: Record<string, string> = {}, 
 
 assert.deepEqual(await gateBeforePersist(req("GET", "/health") as never), { action: "handle" });
 assert.deepEqual(await gateBeforePersist(req("GET", "/api/missing") as never), { action: "handle" });
+assert.deepEqual(await gateBeforePersist(req("HEAD", "/api/cliente/mensajes") as never), { action: "handle" });
+assert.deepEqual(await gateBeforePersist(req("HEAD", "/api/comercio/fiscal") as never), { action: "handle" });
 assert.deepEqual(
   await gateBeforePersist(req("POST", "/api/stellar/receivables") as never),
   { action: "handle" },

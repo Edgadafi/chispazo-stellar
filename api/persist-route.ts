@@ -36,7 +36,7 @@ export function requiresWriteAuth(method: string, pathname: string): boolean {
 }
 
 export function needsPersistedDb(method: string, pathname: string): boolean {
-  if (method === "GET" || method === "HEAD") {
+  if (method === "GET") {
     if (pathname === "/health" || pathname === "/webhooks/whatsapp") return false;
     if (STATIC_PATHS.has(pathname)) return false;
     if (/^\/pagar\/[^/]+$/.test(pathname) || /^\/verificar\/[^/]+$/.test(pathname)) return false;
