@@ -5,6 +5,7 @@ export async function startFakeUpstash() {
   const store = new Map<string, string>();
   const expires = new Map<string, number>();
   const commands: string[][] = [];
+  const control = { failRenew: false };
   const alive = (key: string) => {
     const until = expires.get(key);
     if (until && Date.now() >= until) {
@@ -18,6 +19,10 @@ export async function startFakeUpstash() {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
+      if (req.method !== "POST" || !body) {
+        res.end(JSON.stringify({ result: null }));
+        return;
+      }
       const parsed = JSON.parse(body) as string[];
       commands.push(parsed);
       const [cmd, ...a] = parsed;
@@ -53,15 +58,20 @@ export async function startFakeUpstash() {
           const next = Number((alive(keys[0]!) ? store.get(keys[0]!) : "0") || "0") + 1;
           store.set(keys[0]!, String(next));
           result = next > Number(args[1]) ? 0 : 1;
-        } else if (alive(keys[0]!) && store.get(keys[0]!) === args[0]) {
-          if (script.toLowerCase().includes("pexpire")) {
+        } else if (script.toLowerCase().includes("pexpire")) {
+          if (alive(keys[0]!) && store.get(keys[0]!) === args[0] && !control.failRenew) {
             expires.set(keys[0]!, Date.now() + Number(args[1]));
             result = 1;
-          } else if (count === 1) {
+          }
+        } else if (count === 1) {
+          if (alive(keys[0]!) && store.get(keys[0]!) === args[0]) {
             store.delete(keys[0]!);
             expires.delete(keys[0]!);
             result = 1;
-          } else {
+          }
+        } else if (count === 3) {
+          const holder = alive(keys[0]!) ? store.get(keys[0]!) : undefined;
+          if (!holder || holder === args[0]) {
             store.set(keys[1]!, args[1]!);
             store.set(keys[2]!, args[2]!);
             result = 1;
@@ -73,5 +83,5 @@ export async function startFakeUpstash() {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
-  return { url: `http://127.0.0.1:${port}`, store, commands, close: () => server.close() };
+  return { url: `http://127.0.0.1:${port}`, store, commands, control, close: () => server.close() };
 }

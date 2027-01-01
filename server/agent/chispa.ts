@@ -476,6 +476,9 @@ export async function payProposal(paymentId: string): Promise<AgentPaymentView> 
 
   try {
     const hash = await payWithAllowance(row);
+    row.payment_tx_hash = hash;
+    row.stellar_expert_url = expertTxUrl(hash);
+    updateAgentPayment(row);
     return settlePaid(row, hash);
   } catch (err) {
     const hash = pendingHash(err);

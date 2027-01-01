@@ -24,8 +24,8 @@ function lockRenewMs(): number {
   return Math.max(50, Math.floor(lockMs() / 3));
 }
 
-/** Guarda base y versión solo si esta petición todavía tiene el lock. */
-const SAVE = "if redis.call('get',KEYS[1])~=ARGV[1] then return 0 end redis.call('set',KEYS[2],ARGV[2]) redis.call('set',KEYS[3],ARGV[3]) return 1";
+/** Guarda base y versión si esta petición tiene el lock, o si el lock ya venció y nadie más lo tomó. */
+const SAVE = "local cur=redis.call('get',KEYS[1]) if cur and cur~=ARGV[1] then return 0 end redis.call('set',KEYS[2],ARGV[2]) redis.call('set',KEYS[3],ARGV[3]) return 1";
 const RELEASE = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0";
 const RENEW = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0";
 /** Incrementa el tope compartido y pone vencimiento en el primer hit de la ventana. */
@@ -99,18 +99,14 @@ export async function writeThroughRedis<T>(work: () => Promise<T>): Promise<T> {
     if (Date.now() > deadline) throw new Error("redis_lock_timeout");
     await new Promise((resolve) => setTimeout(resolve, 150 + Math.random() * 150));
   }
-  let lost = false;
   const renew = setInterval(() => {
-    void renewLock(holder).catch(() => {
-      lost = true;
-    });
+    void renewLock(holder).catch(() => undefined);
   }, lockRenewMs());
   try {
     await pullDb();
     const before = digest();
     const result = await work();
-    if (lost) throw new Error("redis_lock_lost");
-    await renewLock(holder);
+    await renewLock(holder).catch(() => undefined);
     closeDb();
     if (digest() !== before) {
       const bytes = readFileSync(LOCAL_DB);
