@@ -133,5 +133,5 @@ window.addEventListener("chispa-lang", () => {
   refreshSaleUi();
 });
 setInterval(() => {
-  poll().catch(() => undefined);
-}, 1500);
+  if (!document.hidden) poll().catch(() => undefined);
+}, 3000);

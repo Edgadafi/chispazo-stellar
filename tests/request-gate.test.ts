@@ -38,7 +38,7 @@ assert.deepEqual(
   { action: "handle" },
 );
 assert.deepEqual(await gateBeforePersist(req("GET", "/api/cliente/mensajes?session_id=x") as never), {
-  action: "persist",
+  action: "persist-read",
 });
 assert.deepEqual(await gateBeforePersist(req("GET", "/api/cliente/mensajes?session_id=x") as never), {
   action: "reject",

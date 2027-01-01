@@ -5,13 +5,14 @@ import type { IncomingMessage } from "node:http";
 import { hostAllowed, writeAuthorized } from "../server/auth.js";
 import { verifyWebhookSignature } from "../server/channels/whatsapp.js";
 import { clientKey, publicLimits, takeMemoryLimit } from "../server/limits.js";
-import { needsPersistedDb, requiresWriteAuth } from "./persist-route.js";
+import { needsPersistedDb, readsPersistedDb, requiresWriteAuth } from "./persist-route.js";
 
 const MAX_WEBHOOK_BODY = 262_144;
 
 export type PersistGate =
   | { action: "handle" }
   | { action: "persist" }
+  | { action: "persist-read" }
   | { action: "reject"; status: number; error: string };
 
 async function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
@@ -66,5 +67,6 @@ export async function gateBeforePersist(req: IncomingMessage): Promise<PersistGa
   if (publicPath(method, path) && !takeMemoryLimit(`lock:${clientKey(req)}`, publicLimits().publicReadsPerIp)) {
     return { action: "reject", status: 429, error: "rate_limited" };
   }
+  if (readsPersistedDb(method, path)) return { action: "persist-read" };
   return { action: "persist" };
 }

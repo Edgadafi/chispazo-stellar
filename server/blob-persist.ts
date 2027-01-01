@@ -6,6 +6,7 @@ import { get, head, put, BlobError, BlobNotFoundError, BlobPreconditionFailedErr
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { closeDb, openDb } from "./db.js";
+import { readFromRedis, redisPersistEnabled, writeThroughRedis } from "./redis-persist.js";
 
 const DB_BLOB = "chispa/demo.sqlite";
 const LOCK_BLOB = "chispa/demo.lock";
@@ -179,17 +180,38 @@ async function pushDb(before: string, etag?: string) {
 
 let chain: Promise<unknown> = Promise.resolve();
 
-export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
-  if (!blobPersistEnabled()) return work();
-  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim() && !process.env.BLOB_STORE_ID?.trim()) {
-    throw new Error("blob_unconfigured");
-  }
-  const run = chain.then(() => runLocked(work), () => runLocked(work));
-  chain = run.then(
+function enqueue<T>(run: () => Promise<T>): Promise<T> {
+  const next = chain.then(run, run);
+  chain = next.then(
     () => undefined,
     () => undefined,
   );
-  return run;
+  return next;
+}
+
+function blobReady(): boolean {
+  if (!blobPersistEnabled()) return false;
+  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim() && !process.env.BLOB_STORE_ID?.trim()) {
+    throw new Error("blob_unconfigured");
+  }
+  return true;
+}
+
+/** Redis tiene prioridad. Blob queda como respaldo si no hay Redis configurado. */
+export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
+  if (redisPersistEnabled()) return enqueue(() => writeThroughRedis(work));
+  if (!blobReady()) return work();
+  return enqueue(() => runLocked(work));
+}
+
+/** Lecturas públicas: no toman el lock ni guardan nada. */
+export async function withPersistedDbRead<T>(work: () => Promise<T>): Promise<T> {
+  if (redisPersistEnabled()) return enqueue(() => readFromRedis(work));
+  if (!blobReady()) return work();
+  return enqueue(async () => {
+    await pullDb();
+    return work();
+  });
 }
 
 async function runLocked<T>(work: () => Promise<T>): Promise<T> {
