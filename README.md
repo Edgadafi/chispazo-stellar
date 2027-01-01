@@ -144,7 +144,7 @@ Real en Stellar Testnet: identidades, fondeo con Friendbot, contrato, issue, set
 
 Simulado o incompleto: pago bancario, WhatsApp sin credenciales, CFDI demo sin validez fiscal, cotización `simulated_fallback` y Etherfuse `testnet_sim`. x402 y MPP no entran en esta demo. La reserva fiscal es una estimación, no un cálculo fiscal.
 
-En Vercel la demo usa funciones serverless y guarda SQLite en Upstash Redis para que una venta sobreviva a un cambio de servidor (`UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`, o `KV_REST_API_URL` y `KV_REST_API_TOKEN`). Sin esas variables usa Vercel Blob. Los secretos viven solo en las variables de entorno del proyecto. WhatsApp y el CFDI siguen en modo demo si no hay credenciales. El pago bancario sigue simulado. El dinero en cadena sigue en Stellar Testnet. Proponer reabasto lee los decimales del token por Stellar RPC, así que la función de Vercel no necesita el binario `stellar`. Pagar y otorgar allowance siguen usando stellar-cli y las identidades locales.
+En Vercel la demo usa funciones serverless y guarda SQLite en Upstash Redis para que una venta sobreviva a un cambio de servidor (`UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`, o `KV_REST_API_URL` y `KV_REST_API_TOKEN`). Sin esas variables usa Vercel Blob. Los secretos viven solo en las variables de entorno del proyecto. WhatsApp y el CFDI siguen en modo demo si no hay credenciales. El pago bancario sigue simulado. El dinero en cadena sigue en Stellar Testnet. Proponer reabasto, otorgar allowance, pagar al proveedor y aprobar un pago grande usan Stellar SDK y RPC, así que la función de Vercel no necesita el binario `stellar`. En Vercel esas escrituras firman con `CHISPAZO_TREASURY_SECRET` y `CHISPAZO_AGENT_SECRET`.
 
 ## Variables
 
@@ -201,5 +201,9 @@ Copia `.env.example`. No pongas secretos ni keypairs en el repositorio. `setup:t
 | `CHISPAZO_SUPPLIER_IDENTITY` | Identidad local del proveedor. Vacío = `supplier-test` |
 | `CHISPAZO_SUPPLIER_ALLOWLIST` | Proveedores permitidos, `nombre:G...` |
 | `CHISPAZO_AGENT_TOKEN` | Activo del allowance. Vacío = `native` |
+| `CHISPAZO_TREASURY_SECRET` | Secreto de la tesorería, solo en el servidor |
+| `CHISPAZO_AGENT_SECRET` | Secreto de ChIspA, solo en el servidor |
+| `CHISPAZO_TREASURY_ADDRESS` | Cuenta pública de la tesorería. Vacío = se deriva del secreto o de la identidad local |
+| `CHISPAZO_AGENT_ADDRESS` | Cuenta pública de ChIspA. Vacío = se deriva del secreto o de la identidad local |
 
 Explorador: [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).

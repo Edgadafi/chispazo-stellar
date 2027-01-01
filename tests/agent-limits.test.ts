@@ -22,6 +22,8 @@ process.env.CHISPAZO_SUPPLIER_IDENTITY = "supplier-test";
 const TREASURY = `G${"A".repeat(55)}`;
 const AGENT = `G${"B".repeat(55)}`;
 const SUPPLIER = `G${"C".repeat(55)}`;
+process.env.CHISPAZO_TREASURY_ADDRESS = TREASURY;
+process.env.CHISPAZO_AGENT_ADDRESS = AGENT;
 process.env.CHISPAZO_SUPPLIER_ALLOWLIST = `supplier-test:${SUPPLIER}`;
 
 const { setCliRunner } = await import("../server/agent/stellar-cli.js");

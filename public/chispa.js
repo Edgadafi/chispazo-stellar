@@ -22,7 +22,7 @@ function token() {
 }
 
 function looksLikeCliError(message) {
-  return /ENOENT|spawn |stellar-cli|cli_note|cli_ready/i.test(String(message || ""));
+  return /ENOENT|spawn |stellar-cli|cli_note|cli_ready|cli_failed/i.test(String(message || ""));
 }
 
 function merchantError(err) {
