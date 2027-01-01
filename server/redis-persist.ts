@@ -55,6 +55,7 @@ async function redis(...command: (string | number)[]): Promise<unknown> {
 }
 
 let cached: { ver: string; bytes: Buffer } | null = null;
+let redisWrite: { holder: string; before: string } | null = null;
 
 async function pullDb(): Promise<void> {
   process.env.CHISPAZO_DB_PATH = LOCAL_DB;
@@ -92,6 +93,26 @@ async function renewLock(holder: string): Promise<void> {
   if (Number(renewed) !== 1) throw new Error("redis_lock_lost");
 }
 
+async function saveRedisSnapshot(holder: string, before: string): Promise<string> {
+  closeDb();
+  const after = digest();
+  if (after && after !== before) {
+    const bytes = readFileSync(LOCAL_DB);
+    const ver = randomBytes(8).toString("hex");
+    const saved = await redis("EVAL", SAVE, 3, LOCK_KEY, DB_KEY, VER_KEY, holder, bytes.toString("base64"), ver);
+    if (Number(saved) !== 1) throw new Error("redis_lock_lost");
+    cached = { ver, bytes };
+  }
+  openDb(LOCAL_DB);
+  return after || before;
+}
+
+/** Guarda SQLite en Redis sin soltar el lock, para que un corte no pierda el pago enviado. */
+export async function checkpointRedis(): Promise<void> {
+  if (!redisWrite) return;
+  redisWrite.before = await saveRedisSnapshot(redisWrite.holder, redisWrite.before);
+}
+
 export async function writeThroughRedis<T>(work: () => Promise<T>): Promise<T> {
   const holder = randomBytes(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
@@ -104,20 +125,13 @@ export async function writeThroughRedis<T>(work: () => Promise<T>): Promise<T> {
   }, lockRenewMs());
   try {
     await pullDb();
-    const before = digest();
+    redisWrite = { holder, before: digest() };
     const result = await work();
     await renewLock(holder).catch(() => undefined);
-    closeDb();
-    if (digest() !== before) {
-      const bytes = readFileSync(LOCAL_DB);
-      const ver = randomBytes(8).toString("hex");
-      const saved = await redis("EVAL", SAVE, 3, LOCK_KEY, DB_KEY, VER_KEY, holder, bytes.toString("base64"), ver);
-      if (Number(saved) !== 1) throw new Error("redis_lock_lost");
-      cached = { ver, bytes };
-    }
-    openDb(LOCAL_DB);
+    redisWrite.before = await saveRedisSnapshot(holder, redisWrite.before);
     return result;
   } finally {
+    redisWrite = null;
     clearInterval(renew);
     await redis("EVAL", RELEASE, 1, LOCK_KEY, holder).catch(() => undefined);
   }

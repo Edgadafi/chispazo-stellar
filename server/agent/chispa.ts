@@ -15,6 +15,7 @@ import {
   updateAgentPayment,
   type StoredAgentPayment,
 } from "../db.js";
+import { checkpointPersistedDb } from "../blob-persist.js";
 import { recordAgentSpend } from "../flow.js";
 import { t } from "../lang.js";
 import { quoteMxn } from "../quote.js";
@@ -239,17 +240,22 @@ export async function proposeRestock(input?: { supplierId?: string; amountCents?
   return publicPayment(row);
 }
 
-async function submitAndConfirm(input: {
-  start: () => Promise<{ hash: string; timedOut: boolean }>;
-}): Promise<string> {
-  const first = await input.start();
+async function sendPayment(start: () => Promise<{ hash: string; timedOut: boolean }>): Promise<{
+  hash: string;
+  timedOut: boolean;
+}> {
+  const first = await start();
   if (first.timedOut && !first.hash) throw new Error("payment_unconfirmed");
   if (!first.hash) throw new Error("payment_hash_missing");
-  if (!first.timedOut) return first.hash;
-  const checked = await confirmSubmitted(first.hash);
-  if (checked === "SUCCESS") return first.hash;
+  return first;
+}
+
+async function confirmSentPayment(hash: string, timedOut: boolean): Promise<string> {
+  if (!timedOut) return hash;
+  const checked = await confirmSubmitted(hash);
+  if (checked === "SUCCESS") return hash;
   if (checked === "FAILED") throw new Error("payment_failed");
-  throw new Error(`payment_pending:${first.hash}`);
+  throw new Error(`payment_pending:${hash}`);
 }
 
 function definitePreSubmitFailure(err: unknown): boolean {
@@ -294,7 +300,7 @@ async function confirmStoredPayment(row: StoredAgentPayment): Promise<"SUCCESS" 
   return checked;
 }
 
-async function payWithAllowance(row: StoredAgentPayment): Promise<string> {
+async function payWithAllowance(row: StoredAgentPayment): Promise<{ hash: string; timedOut: boolean }> {
   const cfg = agentConfig();
   const treasury = await treasuryAddress();
   const agent = await agentAddress();
@@ -336,7 +342,7 @@ async function payWithAllowance(row: StoredAgentPayment): Promise<string> {
       throw err;
     }
   };
-  return submitAndConfirm({ start: runOnce });
+  return sendPayment(runOnce);
 }
 
 async function buildLargePayment(row: StoredAgentPayment): Promise<string> {
@@ -366,19 +372,17 @@ async function buildLargePayment(row: StoredAgentPayment): Promise<string> {
   return xdr;
 }
 
-async function submitApprovedPayment(row: StoredAgentPayment): Promise<string> {
+async function submitApprovedPayment(row: StoredAgentPayment): Promise<{ hash: string; timedOut: boolean }> {
   if (process.env.VERCEL) requireSdkWrites();
   if (canWriteWithSdk()) {
     const cfg = agentConfig();
     const treasury = await treasuryAddress();
-    return submitAndConfirm({
-      start: () => transferFromTreasury({
-        tokenId: cfg.tokenId,
-        from: treasury,
-        to: row.supplier_address,
-        amount: row.amount_units,
-      }),
-    });
+    return sendPayment(() => transferFromTreasury({
+      tokenId: cfg.tokenId,
+      from: treasury,
+      to: row.supplier_address,
+      amount: row.amount_units,
+    }));
   }
   if (!row.unsigned_xdr) throw new Error("payment_xdr_missing");
   const cfg = agentConfig();
@@ -405,7 +409,7 @@ async function submitApprovedPayment(row: StoredAgentPayment): Promise<string> {
     throw new Error(`cli_failed:${text.trim().slice(0, 500)}`);
   };
 
-  return submitAndConfirm({ start: sendOnce });
+  return sendPayment(sendOnce);
 }
 
 async function settlePaid(row: StoredAgentPayment, paymentHash: string): Promise<AgentPaymentView> {
@@ -473,21 +477,25 @@ export async function payProposal(paymentId: string): Promise<AgentPaymentView> 
     throw new Error("payment_pending");
   }
   row.status = "submitted";
+  updateAgentPayment(row);
+  await checkpointPersistedDb();
 
   try {
-    const hash = await payWithAllowance(row);
-    row.payment_tx_hash = hash;
-    row.stellar_expert_url = expertTxUrl(hash);
-    updateAgentPayment(row);
+    const sent = await payWithAllowance(row);
+    rememberPending(row, sent.hash);
+    await checkpointPersistedDb();
+    const hash = await confirmSentPayment(sent.hash, sent.timedOut);
     return settlePaid(row, hash);
   } catch (err) {
     const hash = pendingHash(err);
     if (hash) {
       rememberPending(row, hash);
+      await checkpointPersistedDb();
       throw err;
     }
     if (definitePreSubmitFailure(err)) {
       releaseClaim(row);
+      await checkpointPersistedDb();
       throw err;
     }
     throw new Error("payment_pending");
@@ -518,22 +526,25 @@ export async function approvePayment(paymentId: string): Promise<AgentPaymentVie
   }
   row.status = "submitted";
   updateAgentPayment(row);
+  await checkpointPersistedDb();
   try {
-    const hash = await submitApprovedPayment(row);
-    row.payment_tx_hash = hash;
-    row.stellar_expert_url = expertTxUrl(hash);
-    updateAgentPayment(row);
+    const sent = await submitApprovedPayment(row);
+    rememberPending(row, sent.hash);
+    await checkpointPersistedDb();
+    const hash = await confirmSentPayment(sent.hash, sent.timedOut);
     return settlePaid(row, hash);
   } catch (err) {
     const hash = pendingHash(err);
     if (hash) {
       rememberPending(row, hash);
+      await checkpointPersistedDb();
       throw err;
     }
     if (definitePreSubmitFailure(err)) {
       row.status = "awaiting_approval";
       row.payment_tx_hash = null;
       updateAgentPayment(row);
+      await checkpointPersistedDb();
       throw err;
     }
     throw new Error("payment_pending");

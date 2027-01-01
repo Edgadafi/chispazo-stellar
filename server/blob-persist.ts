@@ -6,7 +6,7 @@ import { get, head, put, BlobError, BlobNotFoundError, BlobPreconditionFailedErr
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { closeDb, openDb } from "./db.js";
-import { readFromRedis, redisPersistEnabled, writeThroughRedis } from "./redis-persist.js";
+import { checkpointRedis, readFromRedis, redisPersistEnabled, writeThroughRedis } from "./redis-persist.js";
 
 const DB_BLOB = "chispa/demo.sqlite";
 const LOCK_BLOB = "chispa/demo.lock";
@@ -165,17 +165,34 @@ async function pullDb(): Promise<{ digest: string; etag?: string }> {
   return { digest: fileDigest(LOCAL_DB), etag: current?.etag };
 }
 
-async function pushDb(before: string, etag?: string) {
+async function pushDb(before: string, etag?: string): Promise<{ digest: string; etag?: string }> {
   closeDb();
   const after = fileDigest(LOCAL_DB);
   if (!after || after === before) {
     openDb(LOCAL_DB);
-    return;
+    return { digest: before, etag };
   }
   const bytes = readFileSync(LOCAL_DB);
   if (etag) await writeBlob(DB_BLOB, bytes, { etag });
   else await writeBlob(DB_BLOB, bytes, { createOnly: true });
+  const written = await readBlob(DB_BLOB);
   openDb(LOCAL_DB);
+  return { digest: after, etag: written?.etag };
+}
+
+let blobWrite: { holder: string; digest: string; etag?: string } | null = null;
+
+/** Guarda SQLite en Blob o Redis sin soltar el lock de escritura. */
+export async function checkpointPersistedDb(): Promise<void> {
+  if (redisPersistEnabled()) {
+    await checkpointRedis();
+    return;
+  }
+  if (!blobWrite) return;
+  await renewLock(blobWrite.holder);
+  const saved = await pushDb(blobWrite.digest, blobWrite.etag);
+  blobWrite.digest = saved.digest;
+  blobWrite.etag = saved.etag;
 }
 
 let chain: Promise<unknown> = Promise.resolve();
@@ -222,12 +239,14 @@ async function runLocked<T>(work: () => Promise<T>): Promise<T> {
   }, LOCK_RENEW_MS);
   try {
     const pulled = await pullDb();
+    blobWrite = { holder, digest: pulled.digest, etag: pulled.etag };
     const result = await work();
     if (lost) throw new Error("blob_lock_lost");
     await renewLock(holder);
-    await pushDb(pulled.digest, pulled.etag);
+    await pushDb(blobWrite.digest, blobWrite.etag);
     return result;
   } finally {
+    blobWrite = null;
     clearInterval(renew);
     await releaseLock(holder);
   }
