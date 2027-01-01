@@ -16,7 +16,8 @@ const STILLS = path.join(ROOT, "stills");
 const OUT = path.join(ROOT, "out");
 const args = new Set(process.argv.slice(2));
 const FINAL = args.has("--final");
-const HD = args.has("--reel-hd");
+const V2 = args.has("--reel-v2");
+const HD = V2 || args.has("--reel-hd");
 const REEL = HD || args.has("--reel");
 const VOICE = !REEL && (args.has("--voice") || fs.existsSync(path.join(ROOT, "voice.m4a")));
 const WIDTH = REEL ? 1080 : FINAL ? 1920 : 1280;
@@ -116,8 +117,9 @@ if (args.has("--stills-only")) {
 }
 
 if (HD) {
-  const scale = 2;
-  const frameDir = path.join(OUT, "reel-hd-frames");
+  // v2 rasterizes at 1080x1920 so 780px captures are not upscaled.
+  const scale = V2 ? 1 : 2;
+  const frameDir = path.join(OUT, V2 ? "reel-v2-frames" : "reel-hd-frames");
   fs.rmSync(frameDir, { recursive: true, force: true });
   fs.mkdirSync(frameDir, { recursive: true });
   const context = await browser.newContext({
@@ -139,13 +141,15 @@ if (HD) {
   await browser.close();
   server.close();
 
-  const dest = path.join(ROOT, "chispazo-reel-hd.mp4");
+  const dest = path.join(ROOT, V2 ? "chispazo-reel-v2.mp4" : "chispazo-reel-hd.mp4");
   await run("ffmpeg", [
     "-y",
     "-framerate", "30",
     "-i", path.join(frameDir, "frame-%05d.png"),
     "-frames:v", String(frameCount),
-    "-vf", `scale=${WIDTH}:${HEIGHT}:flags=lanczos,unsharp=3:3:0.45:3:3:0.0`,
+    "-vf", V2
+      ? `scale=${WIDTH}:${HEIGHT}:flags=lanczos`
+      : `scale=${WIDTH}:${HEIGHT}:flags=lanczos,unsharp=3:3:0.45:3:3:0.0`,
     "-c:v", "libx264",
     "-profile:v", "high",
     "-level:v", "4.2",

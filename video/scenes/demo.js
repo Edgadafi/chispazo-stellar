@@ -65,6 +65,14 @@ const scenes = {
   5: document.getElementById("s5"),
 };
 
+const FADE = 0.45;
+const CUTS = [12, 40, 65, 90];
+
+function easeOut(x) {
+  const t = Math.min(1, Math.max(0, x));
+  return 1 - (1 - t) ** 3;
+}
+
 function setCaption(text) {
   document.querySelector("#caption span").textContent = text;
 }
@@ -76,12 +84,71 @@ function showScene(n) {
   setCaption(CAPTIONS[n]);
 }
 
-function setRing(el, box) {
+function clearRings() {
+  for (const ring of document.querySelectorAll(".ring")) {
+    ring.classList.remove("on");
+    ring.style.opacity = "0";
+  }
+}
+
+function setRing(el, box, t, since) {
+  clearRings();
   el.style.left = box.left;
   el.style.top = box.top;
   el.style.width = box.width;
   el.style.height = box.height;
   el.classList.add("on");
+  const local = Math.max(0, t - since);
+  el.style.opacity = String(local >= FADE ? 1 : easeOut(local / FADE));
+}
+
+function fadeShot(img, t, since) {
+  const local = Math.max(0, t - since);
+  img.style.opacity = String(local >= 0.4 ? 1 : easeOut(local / 0.4));
+}
+
+function applyMotion(t) {
+  let outgoing = 0;
+  let incoming = 1;
+  let progress = 1;
+  for (const cut of CUTS) {
+    if (t > cut && t < cut + FADE) {
+      outgoing = cut === 12 ? 1 : cut === 40 ? 2 : cut === 65 ? 3 : 4;
+      incoming = outgoing + 1;
+      progress = easeOut((t - cut) / FADE);
+    }
+  }
+  for (const [key, el] of Object.entries(scenes)) {
+    const n = Number(key);
+    let opacity = 0;
+    let y = 0;
+    if (outgoing && n === outgoing) {
+      opacity = 1 - progress;
+      y = -18 * progress;
+    } else if (outgoing && n === incoming) {
+      opacity = progress;
+      y = 28 * (1 - progress);
+    } else if (!outgoing) {
+      const active = t <= 12 ? 1 : t < 40 ? 2 : t < 65 ? 3 : t < 90 ? 4 : 5;
+      opacity = n === active ? 1 : 0;
+    }
+    el.style.opacity = String(opacity);
+    el.style.transform = `translateY(${y}px)`;
+    el.classList.toggle("on", opacity > 0.02);
+  }
+
+  const caption = document.getElementById("caption");
+  let captionOpacity = 1;
+  let captionY = 0;
+  for (const cut of [12, 40, 52, 65, 78, 90]) {
+    if (t > cut && t < cut + FADE) {
+      const p = easeOut((t - cut) / FADE);
+      captionOpacity = p;
+      captionY = 16 * (1 - p);
+    }
+  }
+  caption.style.opacity = String(captionOpacity);
+  caption.style.transform = `translateY(${captionY}px)`;
 }
 
 function restartZoom(img) {
@@ -101,28 +168,35 @@ function applyTime(t) {
   // Hold the opening card through 0:12 inclusive. Scene 2 starts on the next frame.
   if (t <= 12) {
     showScene(1);
+    applyMotion(t);
     return;
   }
   if (t < 40) {
     showScene(2);
     let src = SHOTS.menu;
     let ring = { left: "7%", top: "42%", width: "86%", height: "30%" };
+    let since = 12;
     if (t >= 19 && t < 26) {
       src = SHOTS.add;
       ring = { left: "7%", top: "62%", width: "80%", height: "16%" };
+      since = 19;
     } else if (t >= 26 && t < 33) {
       src = SHOTS.qr;
       ring = { left: "8%", top: "22%", width: "84%", height: "18%" };
+      since = 26;
     } else if (t >= 33) {
       src = SHOTS.qr;
       ring = { left: "12%", top: "34%", width: "76%", height: "40%" };
+      since = 33;
     }
     if (s2shot.getAttribute("src") !== src) {
       s2shot.src = src;
       restartZoom(s2shot);
     }
     s2shot.style.objectPosition = t >= 26 ? "center bottom" : "top center";
-    setRing(s2ring, ring);
+    fadeShot(s2shot, t, since);
+    setRing(s2ring, ring, t, since);
+    applyMotion(t);
     return;
   }
   if (t < 65) {
@@ -134,18 +208,22 @@ function applyTime(t) {
     let kicker = "Simulated bank payment";
     let ring = { left: "8%", top: "78%", width: "48%", height: "9%" };
     let expert = false;
+    let since = 40;
     if (t >= 46 && t < 52) {
       src = SHOTS.receipt;
       kicker = "Receipt";
       ring = { left: "8%", top: "10%", width: "70%", height: "10%" };
+      since = 46;
     } else if (t >= 52 && t < 58.5) {
       src = SHOTS.verify;
       kicker = "Verify page";
       ring = { left: "8%", top: "18%", width: "84%", height: "14%" };
+      since = 52;
     } else if (t >= 58.5) {
       src = SHOTS.expert;
       kicker = "Stellar Expert · Testnet";
       expert = true;
+      since = 58.5;
     }
     s3kicker.textContent = kicker;
     phone.hidden = expert;
@@ -155,11 +233,14 @@ function applyTime(t) {
         expertShot.src = src;
         restartZoom(expertShot);
       }
+      fadeShot(expertShot, t, since);
       setRing(
         document.getElementById("s3expertring"),
         reel
           ? { left: "4%", top: "8%", width: "92%", height: "10%" }
           : { left: "3%", top: "16%", width: "42%", height: "12%" },
+        t,
+        since,
       );
     } else {
       if (s3shot.getAttribute("src") !== src) {
@@ -170,8 +251,10 @@ function applyTime(t) {
       if (src === SHOTS.verify) ring = { left: "8%", top: "70%", width: "84%", height: "14%" };
       if (src === SHOTS.receipt) ring = { left: "8%", top: "8%", width: "70%", height: "12%" };
       if (src === SHOTS.pay) ring = { left: "8%", top: "78%", width: "52%", height: "10%" };
-      setRing(s3ring, ring);
+      fadeShot(s3shot, t, since);
+      setRing(s3ring, ring, t, since);
     }
+    applyMotion(t);
     return;
   }
   if (t < 90) {
@@ -190,22 +273,28 @@ function applyTime(t) {
     if (!restock) {
       if (shot.getAttribute("src") !== SHOTS.merchant) shot.src = SHOTS.merchant;
       shot.style.objectPosition = "top center";
-      setRing(ring, { left: "8%", top: "18%", width: "84%", height: "42%" });
+      fadeShot(shot, t, 65);
+      setRing(ring, { left: "8%", top: "18%", width: "84%", height: "42%" }, t, 65);
     } else {
       if (restockShot.getAttribute("src") !== SHOTS.restock) restockShot.src = SHOTS.restock;
       restockShot.style.objectFit = reel ? "contain" : "cover";
       restockShot.style.objectPosition = reel ? "center top" : "center 68%";
       restockShot.style.background = "#0b1220";
+      fadeShot(restockShot, t, 78);
       setRing(
         document.getElementById("s4restockring"),
         reel
           ? { left: "8%", top: "52%", width: "84%", height: "12%" }
           : { left: "12%", top: "46%", width: "76%", height: "16%" },
+        t,
+        78,
       );
     }
+    applyMotion(t);
     return;
   }
   showScene(5);
+  applyMotion(t);
 }
 
 const params = new URLSearchParams(location.search);
@@ -239,13 +328,17 @@ window.seekDemo = async function seekDemo(t) {
     const isShot = target && target.classList && target.classList.contains("shot");
     anim.currentTime = isShot ? localMs : t * 1000;
   }
+  const orbitOn = t <= 12 + FADE || t >= 90;
   for (const svg of document.querySelectorAll("svg")) {
     try {
       svg.pauseAnimations();
-      svg.setCurrentTime(t);
+      svg.setCurrentTime(orbitOn ? (t >= 90 ? t - 90 : t) : 0);
     } catch {
       /* SVG timeline is unavailable until the logo mounts. */
     }
+  }
+  for (const orbit of document.querySelectorAll(".brand-orbit-motion")) {
+    orbit.style.opacity = orbitOn ? "1" : "0";
   }
 };
 
