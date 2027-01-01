@@ -98,6 +98,10 @@ const comercio = await fetch(`${base}/comercio`);
 assert.equal(comercio.status, 200);
 assert.match(await comercio.text(), /Asistente del comercio/);
 
+const copyJs = await fetch(`${base}/chispa-copy.js`);
+assert.equal(copyJs.status, 200);
+assert.match(copyJs.headers.get("content-type") || "", /javascript/);
+
 const chispa = await fetch(`${base}/chispa`);
 assert.equal(chispa.status, 200);
 const chispaHtml = await chispa.text();

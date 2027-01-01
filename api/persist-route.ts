@@ -9,6 +9,7 @@ const STATIC_PATHS = new Set([
   "/stellar.js",
   "/cliente.js",
   "/chispa.js",
+  "/chispa-copy.js",
   "/comercio.js",
   "/verificar.js",
   "/pagar.js",
