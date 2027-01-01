@@ -46,7 +46,7 @@ import {
   recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
-import { clientKey, publicLimits, takeDurableReadLimit, takeLimit, takeMemoryLimit } from "./limits.js";
+import { clientKey, durableReadAlreadyTaken, publicLimits, takeDurableReadLimit, takeLimit, takeMemoryLimit } from "./limits.js";
 import { readPublicCharge } from "./orders.js";
 import { qrPng } from "./qr.js";
 import {
@@ -132,6 +132,7 @@ function requestOrigin(req: IncomingMessage): string {
 }
 
 async function publicReadAllowed(req: IncomingMessage, durable: boolean): Promise<boolean> {
+  if (durable && durableReadAlreadyTaken(req)) return true;
   const key = `read:${clientKey(req)}`;
   const max = publicLimits().publicReadsPerIp;
   return durable ? takeDurableReadLimit(key, max) : takeMemoryLimit(key, max);

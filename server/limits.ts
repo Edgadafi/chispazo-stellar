@@ -47,6 +47,17 @@ export async function takeDurableReadLimit(key: string, max: number, windowMs = 
   return takeLimit(key, max, windowMs);
 }
 
+const durableReadTaken = new WeakSet<object>();
+
+/** El gate de Vercel ya cobró el tope durable. El manejador no debe cobrarlo otra vez. */
+export function markDurableReadTaken(req: object): void {
+  durableReadTaken.add(req);
+}
+
+export function durableReadAlreadyTaken(req: object): boolean {
+  return durableReadTaken.has(req);
+}
+
 export function takeLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {
   const conn = openDb();
   const now = Date.now();

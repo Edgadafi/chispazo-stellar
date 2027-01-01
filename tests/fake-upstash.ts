@@ -3,11 +3,14 @@ import { createServer } from "node:http";
 
 export async function startFakeUpstash() {
   const store = new Map<string, string>();
+  const commands: string[][] = [];
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
-      const [cmd, ...a] = JSON.parse(body) as string[];
+      const parsed = JSON.parse(body) as string[];
+      commands.push(parsed);
+      const [cmd, ...a] = parsed;
       let result: unknown = null;
       if (cmd === "GET") result = store.get(a[0]!) ?? null;
       if (cmd === "MGET") result = a.map((key) => store.get(key) ?? null);
@@ -45,5 +48,5 @@ export async function startFakeUpstash() {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
-  return { url: `http://127.0.0.1:${port}`, store, close: () => server.close() };
+  return { url: `http://127.0.0.1:${port}`, store, commands, close: () => server.close() };
 }

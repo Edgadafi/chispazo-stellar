@@ -4,8 +4,9 @@
 import type { IncomingMessage } from "node:http";
 import { hostAllowed, writeAuthorized } from "../server/auth.js";
 import { verifyWebhookSignature } from "../server/channels/whatsapp.js";
-import { clientKey, publicLimits, takeMemoryLimit } from "../server/limits.js";
-import { needsPersistedDb, readsPersistedDb, requiresWriteAuth } from "./persist-route.js";
+import { clientKey, markDurableReadTaken, publicLimits, takeDurableReadLimit, takeMemoryLimit } from "../server/limits.js";
+import { redisPersistEnabled } from "../server/redis-persist.js";
+import { durablePublicRead, needsPersistedDb, readsPersistedDb, requiresWriteAuth } from "./persist-route.js";
 
 const MAX_WEBHOOK_BODY = 262_144;
 
@@ -66,6 +67,12 @@ export async function gateBeforePersist(req: IncomingMessage): Promise<PersistGa
   }
   if (publicPath(method, path) && !takeMemoryLimit(`lock:${clientKey(req)}`, publicLimits().publicReadsPerIp)) {
     return { action: "reject", status: 429, error: "rate_limited" };
+  }
+  // Redis puede contar sin SQLite. El tope durable corre antes de GET/MGET de la base.
+  if (durablePublicRead(method, path) && redisPersistEnabled()) {
+    const allowed = await takeDurableReadLimit(`read:${clientKey(req)}`, publicLimits().publicReadsPerIp);
+    if (!allowed) return { action: "reject", status: 429, error: "rate_limited" };
+    markDurableReadTaken(req);
   }
   if (readsPersistedDb(method, path)) return { action: "persist-read" };
   return { action: "persist" };
