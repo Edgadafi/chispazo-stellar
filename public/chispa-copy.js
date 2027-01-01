@@ -21,6 +21,15 @@ function paymentStatus(status, t) {
   return key ? t(key) : String(status || "");
 }
 
+function localizedReason(reason, t) {
+  const text = String(reason || "");
+  const spanish = text.match(/^Después de (\d+) ventas, reabastecer insumos con (.+)\.$/);
+  const english = text.match(/^After (\d+) sales, restock supplies with (.+)\.$/);
+  const match = spanish || english;
+  if (!match) return text;
+  return t("chispa.reason", { sales: match[1], supplier: match[2] });
+}
+
 function paymentLines(payment, t) {
   if (!payment) return [];
   const lines = [
@@ -30,7 +39,7 @@ function paymentLines(payment, t) {
       status: paymentStatus(payment.status, t),
     }),
   ];
-  if (present(payment.reason)) lines.push(payment.reason);
+  if (present(payment.reason)) lines.push(localizedReason(payment.reason, t));
   if (present(payment.supplier_address)) {
     lines.push(t("chispa.supplierAccount", { address: payment.supplier_address }));
   }
@@ -38,6 +47,21 @@ function paymentLines(payment, t) {
   if (present(payment.payment_tx_hash)) lines.push(t("chispa.paymentHash", { hash: payment.payment_tx_hash }));
   if (present(payment.stellar_expert_url) && String(payment.stellar_expert_url).startsWith("https://stellar.expert/")) {
     lines.push(t("chispa.expertLink", { url: payment.stellar_expert_url }));
+  }
+  return lines;
+}
+
+export function proposeParagraphs(row, t) {
+  const amountCents = row?.amount_cents ?? row?.restock_cents;
+  const lines = [];
+  if (present(amountCents)) {
+    lines.push(t("chispa.restockAmount", { amount: mxnFromCents(amountCents) }));
+  }
+  if (present(row?.max_pay_cents) && present(row?.approval_cents)) {
+    lines.push(t("chispa.payLimits", {
+      max: mxnFromCents(row.max_pay_cents),
+      approval: mxnFromCents(row.approval_cents),
+    }));
   }
   return lines;
 }
@@ -92,7 +116,7 @@ export function reportParagraphs(report, t) {
       supplier: payment.supplier_id || "",
       status: paymentStatus(payment.status, t),
     }));
-    if (present(payment.reason)) lines.push(payment.reason);
+    if (present(payment.reason)) lines.push(localizedReason(payment.reason, t));
     if (present(payment.spend_hash)) lines.push(t("chispa.spendHash", { hash: payment.spend_hash }));
     if (present(payment.stellar_expert_url) && String(payment.stellar_expert_url).startsWith("https://stellar.expert/")) {
       lines.push(t("chispa.expertLink", { url: payment.stellar_expert_url }));

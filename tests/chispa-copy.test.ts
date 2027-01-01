@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { reportParagraphs, statusParagraphs } from "../public/chispa-copy.js";
+import { proposeParagraphs, reportParagraphs, statusParagraphs } from "../public/chispa-copy.js";
 
 const DICT = {
   es: {
+    "chispa.reason": "Después de {sales} ventas, reabastecer insumos con {supplier}.",
     "chispa.restockAmount": "El reabasto sugerido es de ${amount} MXN.",
     "chispa.payLimits": "Cada pago puede ser de hasta ${max} MXN. Si pasa de ${approval} MXN, el comercio tiene que aprobarlo.",
     "chispa.supplierReady": "El proveedor {id} cobra en {address}.",
@@ -28,6 +29,7 @@ const DICT = {
     "chispa.status.failed": "fallido",
   },
   en: {
+    "chispa.reason": "After {sales} sales, restock supplies with {supplier}.",
     "chispa.restockAmount": "The suggested restock is ${amount} MXN.",
     "chispa.payLimits": "Each payment can be up to ${max} MXN. Above ${approval} MXN, the merchant has to approve it.",
     "chispa.supplierReady": "Supplier {id} is paid at {address}.",
@@ -110,15 +112,25 @@ const report = {
 
 const esStatus = statusParagraphs(status, translator("es")).join("\n");
 const enStatus = statusParagraphs(status, translator("en")).join("\n");
+const esPropose = proposeParagraphs(status, translator("es")).join("\n");
+const enPropose = proposeParagraphs(status, translator("en")).join("\n");
 const esReport = reportParagraphs(report, translator("es")).join("\n");
 const enReport = reportParagraphs(report, translator("en")).join("\n");
 
-for (const text of [esStatus, enStatus, esReport, enReport]) {
+for (const text of [esStatus, enStatus, esPropose, enPropose, esReport, enReport]) {
   assert.doesNotMatch(text, /cli_note|cli_ready|token_id|treasury_identity|agent_identity|spawn stellar|ENOENT/);
   assert.doesNotMatch(text, /^\s*\{/);
   assert.doesNotMatch(text, /null/);
 }
 
+assert.equal(esPropose, [
+  "El reabasto sugerido es de $80.00 MXN.",
+  "Cada pago puede ser de hasta $500.00 MXN. Si pasa de $100.00 MXN, el comercio tiene que aprobarlo.",
+].join("\n"));
+assert.equal(enPropose, [
+  "The suggested restock is $80.00 MXN.",
+  "Each payment can be up to $500.00 MXN. Above $100.00 MXN, the merchant has to approve it.",
+].join("\n"));
 assert.match(esStatus, /El reabasto sugerido es de \$80\.00 MXN/);
 assert.match(esStatus, /Hay un pago abierto de \$80\.00 MXN a supplier-test. Estado: propuesto/);
 assert.match(enStatus, /The suggested restock is \$80\.00 MXN/);
@@ -126,6 +138,8 @@ assert.match(enStatus, /There is an open payment of \$80\.00 MXN to supplier-tes
 assert.match(esReport, /Pago de \$80\.00 MXN a supplier-test. Estado: propuesto/);
 assert.match(esReport, /Gasto de \$80\.00 MXN registrado/);
 assert.match(enReport, /Payment of \$80\.00 MXN to supplier-test. Status: proposed/);
+assert.match(enReport, /After 4 sales, restock supplies with supplier-test/);
+assert.doesNotMatch(enReport, /Después de 4 ventas/);
 assert.match(enReport, /Spend of \$80\.00 MXN recorded/);
 
 const chispaJs = readFileSync(new URL("../public/chispa.js", import.meta.url), "utf8");
@@ -133,5 +147,9 @@ assert.doesNotMatch(chispaJs, /JSON\.stringify\(row/);
 assert.doesNotMatch(chispaJs, /JSON\.stringify\(report/);
 assert.match(chispaJs, /statusParagraphs/);
 assert.match(chispaJs, /reportParagraphs/);
+assert.match(chispaJs, /proposeParagraphs/);
+assert.match(chispaJs, /showProposeResult/);
+assert.doesNotMatch(chispaJs, /statusEl\.textContent = err\.message/);
+assert.match(chispaJs, /looksLikeCliError/);
 
 console.log("OK chispa-copy");

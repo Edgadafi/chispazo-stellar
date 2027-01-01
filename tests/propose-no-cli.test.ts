@@ -49,5 +49,13 @@ assert.equal(proposal.decimals, 7);
 assert.equal(proposal.amount_cents, 8000);
 assert.equal(proposal.supplier_id, "supplier-test");
 
+process.env.CHISPAZO_SUPPLIER_ALLOWLIST = "";
+const { resolveSuppliers } = await import("../server/agent/policy.js");
+await assert.rejects(() => resolveSuppliers(), (err: unknown) => {
+  assert.equal(err instanceof Error ? err.message : "", "supplier_unavailable");
+  assert.doesNotMatch(err instanceof Error ? err.message : "", /ENOENT|spawn stellar/);
+  return true;
+});
+
 closeDb();
 console.log("OK propose-no-cli");
