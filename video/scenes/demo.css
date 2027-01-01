@@ -265,3 +265,78 @@ html, body {
   from { opacity: 0; transform: translateY(28px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Instagram reel: 1080x1920. Keep type and captions inside phone-safe margins. */
+html.reel,
+html.reel body,
+html.reel #stage {
+  width: 1080px;
+  height: 1920px;
+}
+html.reel {
+  --safe: 72px;
+  --reel-top: 210px;
+  --reel-bottom: 420px;
+}
+html.reel .kicker {
+  top: var(--reel-top);
+  left: var(--safe);
+  right: 132px;
+  font-size: 32px;
+}
+html.reel .title {
+  font-size: 56px;
+}
+html.reel #s1 .title {
+  top: 1100px !important;
+  bottom: auto !important;
+  left: var(--safe);
+  right: 132px;
+  font-size: 52px !important;
+}
+html.reel .logo-wrap,
+html.reel .brand-lockup-stage,
+html.reel .brand-lockup,
+html.reel .brand-orbit-motion {
+  width: 540px;
+  height: 550px;
+}
+html.reel .logo-wrap {
+  top: 38%;
+}
+html.reel .phone {
+  top: 292px;
+  width: 500px;
+  height: 860px;
+  border-width: 12px;
+  border-radius: 48px;
+}
+html.reel .desk {
+  left: 56px;
+  right: 120px;
+  top: 280px;
+  height: 860px;
+}
+html.reel .desk img.shot,
+html.reel .desk.expert img.shot {
+  object-fit: contain;
+  object-position: top center;
+}
+html.reel .repo {
+  left: var(--safe);
+  right: 132px;
+  top: 1088px;
+  bottom: auto;
+  font-size: 34px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+html.reel #caption {
+  left: var(--safe);
+  right: 132px;
+  bottom: var(--reel-bottom);
+  min-height: 168px;
+  padding: 22px 28px;
+  font-size: 46px;
+  line-height: 1.28;
+}

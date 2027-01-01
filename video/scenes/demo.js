@@ -155,7 +155,12 @@ function applyTime(t) {
         expertShot.src = src;
         restartZoom(expertShot);
       }
-      setRing(document.getElementById("s3expertring"), { left: "3%", top: "16%", width: "42%", height: "12%" });
+      setRing(
+        document.getElementById("s3expertring"),
+        reel
+          ? { left: "4%", top: "8%", width: "92%", height: "10%" }
+          : { left: "3%", top: "16%", width: "42%", height: "12%" },
+      );
     } else {
       if (s3shot.getAttribute("src") !== src) {
         s3shot.src = src;
@@ -188,10 +193,15 @@ function applyTime(t) {
       setRing(ring, { left: "8%", top: "18%", width: "84%", height: "42%" });
     } else {
       if (restockShot.getAttribute("src") !== SHOTS.restock) restockShot.src = SHOTS.restock;
-      restockShot.style.objectFit = "cover";
-      restockShot.style.objectPosition = "center 68%";
+      restockShot.style.objectFit = reel ? "contain" : "cover";
+      restockShot.style.objectPosition = reel ? "center top" : "center 68%";
       restockShot.style.background = "#0b1220";
-      setRing(document.getElementById("s4restockring"), { left: "12%", top: "46%", width: "76%", height: "16%" });
+      setRing(
+        document.getElementById("s4restockring"),
+        reel
+          ? { left: "8%", top: "52%", width: "84%", height: "12%" }
+          : { left: "12%", top: "46%", width: "76%", height: "16%" },
+      );
     }
     return;
   }
@@ -202,6 +212,7 @@ const params = new URLSearchParams(location.search);
 const still = params.get("still");
 const startAt = Number(params.get("t") || "0");
 const hold = params.get("hold") === "1";
+const reel = params.get("reel") === "1";
 
 function logoReady() {
   const img = document.querySelector("#logo1 img.brand-lockup");

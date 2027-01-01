@@ -30,6 +30,14 @@ node render.mjs --final
 
 That writes `video/chispazo-demo.mp4` at 1920x1080.
 
+Instagram reel, 1080x1920:
+
+```bash
+node render.mjs --reel
+```
+
+That writes `video/chispazo-reel.mp4`. It uses the same captures and timing as the landscape demo.
+
 Optional voice mix: put `video/voice.m4a` in this folder and run `node render.mjs --voice`.
 
 Captions: `chispazo-demo.srt`.
