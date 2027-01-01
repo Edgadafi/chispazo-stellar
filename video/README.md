@@ -38,6 +38,14 @@ node render.mjs --reel
 
 That writes `video/chispazo-reel.mp4`. It uses the same captures and timing as the landscape demo.
 
+Instagram upload master, 1080x1920:
+
+```bash
+node render.mjs --reel-hd
+```
+
+That writes `video/chispazo-reel-hd.mp4`. It rasterizes each frame from the original scene captures, then encodes H.264 High at a higher bitrate so text stays readable after Instagram recompresses the upload.
+
 Optional voice mix: put `video/voice.m4a` in this folder and run `node render.mjs --voice`.
 
 Captions: `chispazo-demo.srt`.

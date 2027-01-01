@@ -16,7 +16,8 @@ const STILLS = path.join(ROOT, "stills");
 const OUT = path.join(ROOT, "out");
 const args = new Set(process.argv.slice(2));
 const FINAL = args.has("--final");
-const REEL = args.has("--reel");
+const HD = args.has("--reel-hd");
+const REEL = HD || args.has("--reel");
 const VOICE = !REEL && (args.has("--voice") || fs.existsSync(path.join(ROOT, "voice.m4a")));
 const WIDTH = REEL ? 1080 : FINAL ? 1920 : 1280;
 const HEIGHT = REEL ? 1920 : FINAL ? 1080 : 720;
@@ -111,6 +112,58 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 if (args.has("--stills-only")) {
   await browser.close();
   server.close();
+  process.exit(0);
+}
+
+if (HD) {
+  const scale = 2;
+  const frameDir = path.join(OUT, "reel-hd-frames");
+  fs.rmSync(frameDir, { recursive: true, force: true });
+  fs.mkdirSync(frameDir, { recursive: true });
+  const context = await browser.newContext({
+    viewport: { width: WIDTH, height: HEIGHT },
+    deviceScaleFactor: scale,
+  });
+  const page = await context.newPage();
+  await page.goto(`${origin}/scenes/index.html?reel=1&seek=1`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.DEMO_ASSETS_READY === true, null, { timeout: 15000 });
+  const frameCount = 105 * 30;
+  for (let i = 0; i < frameCount; i++) {
+    const t = i / 30;
+    await page.evaluate((time) => window.seekDemo(time), t);
+    const name = `frame-${String(i).padStart(5, "0")}.png`;
+    await page.screenshot({ path: path.join(frameDir, name), type: "png" });
+    if (i % 150 === 0) console.error(`hd frame ${i}/${frameCount}`);
+  }
+  await context.close();
+  await browser.close();
+  server.close();
+
+  const dest = path.join(ROOT, "chispazo-reel-hd.mp4");
+  await run("ffmpeg", [
+    "-y",
+    "-framerate", "30",
+    "-i", path.join(frameDir, "frame-%05d.png"),
+    "-frames:v", String(frameCount),
+    "-vf", `scale=${WIDTH}:${HEIGHT}:flags=lanczos,unsharp=3:3:0.45:3:3:0.0`,
+    "-c:v", "libx264",
+    "-profile:v", "high",
+    "-level:v", "4.2",
+    "-pix_fmt", "yuv420p",
+    "-preset", "slow",
+    "-b:v", "7M",
+    "-minrate", "7M",
+    "-maxrate", "7M",
+    "-bufsize", "14M",
+    "-g", "30",
+    "-keyint_min", "30",
+    "-x264-params", "nal-hrd=cbr:force-cfr=1",
+    "-movflags", "+faststart",
+    "-an",
+    dest,
+  ]);
+  const stat = fs.statSync(dest);
+  console.log(JSON.stringify({ dest, bytes: stat.size, width: WIDTH, height: HEIGHT, fps: 30, voice: false }, null, 2));
   process.exit(0);
 }
 

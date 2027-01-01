@@ -50,6 +50,7 @@ html, body {
   top: 72px;
   left: var(--safe);
   right: var(--safe);
+  margin: 0;
   font-size: 28px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -229,6 +230,7 @@ html, body {
   left: var(--safe);
   right: var(--safe);
   bottom: 250px;
+  margin: 0;
   text-align: center;
   font-size: 40px;
   color: var(--green);
@@ -282,17 +284,21 @@ html.reel .kicker {
   top: var(--reel-top);
   left: var(--safe);
   right: 132px;
-  font-size: 32px;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 html.reel .title {
   font-size: 56px;
+  font-weight: 700;
 }
 html.reel #s1 .title {
   top: 1100px !important;
   bottom: auto !important;
   left: var(--safe);
   right: 132px;
-  font-size: 52px !important;
+  font-size: 54px !important;
+  font-weight: 700;
 }
 html.reel .logo-wrap,
 html.reel .brand-lockup-stage,
@@ -305,16 +311,16 @@ html.reel .logo-wrap {
   top: 38%;
 }
 html.reel .phone {
-  top: 292px;
-  width: 500px;
+  top: 268px;
+  width: 548px;
   height: 860px;
   border-width: 12px;
   border-radius: 48px;
 }
 html.reel .desk {
-  left: 56px;
-  right: 120px;
-  top: 280px;
+  left: 48px;
+  right: 112px;
+  top: 268px;
   height: 860px;
 }
 html.reel .desk img.shot,
@@ -325,10 +331,12 @@ html.reel .desk.expert img.shot {
 html.reel .repo {
   left: var(--safe);
   right: 132px;
-  top: 1088px;
+  top: 1148px;
   bottom: auto;
+  margin: 0;
   font-size: 34px;
   line-height: 1.3;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 html.reel #caption {
@@ -337,6 +345,9 @@ html.reel #caption {
   bottom: var(--reel-bottom);
   min-height: 168px;
   padding: 22px 28px;
-  font-size: 46px;
-  line-height: 1.28;
+  font-size: 48px;
+  line-height: 1.26;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 #000, 0 0 1px #000;
 }
