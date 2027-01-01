@@ -7,6 +7,7 @@ const expiryEl = document.getElementById("expiry");
 const receiptEl = document.getElementById("receipt");
 const expertEl = document.getElementById("expert");
 const payBtn = document.getElementById("pay");
+const verifyEl = document.getElementById("verify");
 
 const receivableId = location.pathname.split("/").filter(Boolean)[1] || "";
 const token = new URLSearchParams(location.search).get("t") || "";
@@ -62,6 +63,10 @@ function render(charge) {
     payBtn.disabled = false;
     payBtn.hidden = false;
     setSteps(2);
+  }
+  if (verifyEl) {
+    verifyEl.hidden = charge.status !== "paid";
+    verifyEl.querySelector("a").href = `/verificar/${encodeURIComponent(receivableId)}`;
   }
   expertEl.innerHTML = "";
   if (charge.stellar_expert_url) {

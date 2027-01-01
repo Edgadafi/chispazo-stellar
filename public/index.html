@@ -86,6 +86,11 @@
       <h2 data-i18n="customer.title">Pedido por chat</h2>
       <p class="empty-state" data-field="chat-empty" data-i18n="customer.empty">El chat está listo. Escribe menú para ver el catálogo real de la demo.</p>
       <div data-field="thread" class="thread" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div class="quick" data-i18n-aria="quick.label" aria-label="Venta de prueba en tres toques">
+        <button type="button" data-send="quick.menu" data-i18n="quick.menuLabel">1. Ver menú</button>
+        <button type="button" data-send="quick.add" data-i18n="quick.addLabel">2. Agregar producto 1</button>
+        <button type="button" data-send="quick.pay" data-i18n="quick.payLabel">3. Cobrar</button>
+      </div>
       <form data-field="composer" class="composer">
         <label class="muted" for="cliente-text" data-i18n="customer.message">Mensaje</label>
         <input id="cliente-text" data-field="text" name="text" autocomplete="off" data-i18n-placeholder="customer.placeholder" placeholder="Escribe menú, 1, carrito o pagar" />

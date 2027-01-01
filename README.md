@@ -10,6 +10,17 @@ El pagador no instala wallet ni paga gas. La demo no mueve pesos reales. En cade
 
 La demo pública corre en [https://chispazo-stellar.vercel.app](https://chispazo-stellar.vercel.app). El panel arranca en español y en tema oscuro, con selectores para la versión en inglés y el tema claro. Los jueces también pueden clonar el repositorio y correrla en local con la sección **How to run**.
 
+## Prueba para el jurado en 60 segundos
+
+Sin instalar nada y sin clave:
+
+1. Abre la [demo](https://chispazo-stellar.vercel.app).
+2. En **Cliente** toca **1. Ver menú**, **2. Agregar producto 1** y **3. Cobrar**.
+3. Abre la liga de pago y toca **Simular pago**.
+4. Toca **Verificar mi recibo**: la página compara el hash del recibo con el contrato en Stellar Testnet.
+
+El pago bancario es simulado. Las transacciones de referencia están en [Testnet de esta entrega](#testnet-de-esta-entrega). Las vistas Comercio y Reabasto piden la clave del comercio.
+
 ## Qué incluye
 
 - Contrato en `contracts/chispazo_stellar` con constructor, eventos tipados, hash de recibo y registro de gastos del agente
