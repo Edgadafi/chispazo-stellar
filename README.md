@@ -19,7 +19,16 @@ Sin instalar nada y sin clave:
 3. Abre la liga de pago y toca **Simular pago**.
 4. Toca **Verificar mi recibo**: la página compara el hash del recibo con el contrato en Stellar Testnet.
 
-El pago bancario es simulado. Las transacciones de referencia están en [Testnet de esta entrega](#testnet-de-esta-entrega). Las vistas Comercio y Reabasto piden la clave del comercio.
+El pago bancario es simulado. Las transacciones de referencia están en [Testnet de esta entrega](#testnet-de-esta-entrega). Las vistas Comercio y ChIspA piden el acceso del comercio.
+
+### Acceso del comercio para el jurado
+
+El código de acceso de comercio de la demo para el jurado es `chispazo-yx7ef5W27`.
+
+1. En la [demo](https://chispazo-stellar.vercel.app), abre **Acceso del comercio**.
+2. Pega `chispazo-yx7ef5W27` en **Token de escritura**.
+3. En **Comercio** pide el recibo, el reporte o el CFDI de prueba.
+4. En **ChIspA** actualiza el estado, otorga el allowance, propone reabasto y paga al proveedor de prueba.
 
 ## Qué incluye
 
