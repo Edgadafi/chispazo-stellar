@@ -152,7 +152,8 @@ async function findLeadIn(file) {
     const g = raw[o + 1];
     const b = raw[o + 2];
     if (r > 80 && g > 80 && b > 80) {
-      return Math.max(0, i / 25 - 12);
+      // Keep 0:12 on the opening card. Scene 2 starts on the following frame.
+      return Math.max(0, i / 25 - (12 + 1 / 30));
     }
   }
   throw new Error("Could not find the scene 2 cut to align the opening.");
@@ -170,6 +171,7 @@ await run("ffmpeg", [
   "-c:v", "libx264",
   "-pix_fmt", "yuv420p",
   "-crf", "20",
+  "-bf", "0",
   "-movflags", "+faststart",
   "-an",
   silent,

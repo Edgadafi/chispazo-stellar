@@ -98,7 +98,8 @@ function applyTime(t) {
   const s3desk = document.getElementById("s3desk");
   const s3kicker = document.getElementById("s3kicker");
 
-  if (t < 12) {
+  // Hold the opening card through 0:12 inclusive. Scene 2 starts on the next frame.
+  if (t <= 12) {
     showScene(1);
     return;
   }

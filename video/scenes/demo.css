@@ -33,7 +33,7 @@ html, body {
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 450ms ease-out;
+  transition: none;
 }
 .scene.on { opacity: 1; }
 #s1 {
@@ -42,7 +42,7 @@ html, body {
 }
 #s1:not(.on) {
   opacity: 0;
-  transition: opacity 450ms ease-out;
+  transition: none;
 }
 
 .kicker {

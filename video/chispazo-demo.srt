@@ -1,10 +1,10 @@
 1
-00:00:00,000 --> 00:00:12,000
+00:00:00,000 --> 00:00:12,033
 On the street, sales happen fast, and proof often gets lost.
 CHI$PAZ0 is QR payment collection for street vendors.
 
 2
-00:00:12,000 --> 00:00:40,000
+00:00:12,033 --> 00:00:40,000
 The customer orders in a simple chat and gets a QR code.
 No wallet to install, and no gas to pay.
 
