@@ -54,6 +54,7 @@ const SHOTS = {
   verify: "../captures/03-verify.png",
   expert: "../captures/03-expert.png",
   merchant: "../captures/04-merchant-report.png",
+  restock: "../captures/04-restock-propose.png",
 };
 
 const scenes = {
@@ -171,18 +172,25 @@ function applyTime(t) {
     showScene(4);
     setCaption(t < 78 ? CAPTIONS[4] : CAPTIONS["4b"]);
     const phone = document.getElementById("s4phone");
-    const wait = document.getElementById("s4wait");
+    const desk = document.getElementById("s4desk");
     const shot = document.getElementById("s4shot");
+    const restockShot = document.getElementById("s4restock");
     const ring = document.getElementById("s4ring");
     const kicker = document.getElementById("s4kicker");
-    const restockWait = t >= 78;
-    phone.hidden = restockWait;
-    wait.hidden = !restockWait;
-    kicker.textContent = restockWait ? "Restock waiting" : "Merchant report";
-    if (!restockWait) {
+    const restock = t >= 78;
+    phone.hidden = restock;
+    desk.hidden = !restock;
+    kicker.textContent = restock ? "Restock proposal" : "Merchant report";
+    if (!restock) {
       if (shot.getAttribute("src") !== SHOTS.merchant) shot.src = SHOTS.merchant;
       shot.style.objectPosition = "top center";
       setRing(ring, { left: "8%", top: "18%", width: "84%", height: "42%" });
+    } else {
+      if (restockShot.getAttribute("src") !== SHOTS.restock) restockShot.src = SHOTS.restock;
+      restockShot.style.objectFit = "cover";
+      restockShot.style.objectPosition = "center 68%";
+      restockShot.style.background = "#0b1220";
+      setRing(document.getElementById("s4restockring"), { left: "12%", top: "46%", width: "76%", height: "16%" });
     }
     return;
   }
