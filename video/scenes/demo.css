@@ -36,6 +36,14 @@ html, body {
   transition: opacity 450ms ease-out;
 }
 .scene.on { opacity: 1; }
+#s1 {
+  opacity: 1;
+  transition: none;
+}
+#s1:not(.on) {
+  opacity: 0;
+  transition: opacity 450ms ease-out;
+}
 
 .kicker {
   position: absolute;

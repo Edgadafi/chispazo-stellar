@@ -98,6 +98,7 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
   ];
   for (const [name, t] of frames) {
     await page.goto(`${origin}/scenes/index.html?still=${t}`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => window.DEMO_ASSETS_READY === true, null, { timeout: 15000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(STILLS, name) });
   }
@@ -115,7 +116,9 @@ const context = await browser.newContext({
   recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } },
 });
 const page = await context.newPage();
-await page.goto(`${origin}/scenes/index.html`, { waitUntil: "networkidle" });
+await page.goto(`${origin}/scenes/index.html?hold=1`, { waitUntil: "networkidle" });
+await page.waitForFunction(() => window.DEMO_ASSETS_READY === true, null, { timeout: 15000 });
+await page.evaluate(() => window.startDemo());
 await page.waitForFunction(() => window.DEMO_DONE === true, null, { timeout: 120000 });
 await page.waitForTimeout(250);
 const video = page.video();
@@ -124,10 +127,45 @@ const webm = await video.path();
 await browser.close();
 server.close();
 
+async function findLeadIn(file) {
+  const raw = await new Promise((resolve, reject) => {
+    const child = spawn("ffmpeg", [
+      "-v", "error",
+      "-i", file,
+      "-t", "16",
+      "-vf", "fps=25,scale=160:90",
+      "-f", "rawvideo",
+      "-pix_fmt", "rgb24",
+      "-",
+    ]);
+    const chunks = [];
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.on("exit", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`ffmpeg scan ${code}`))));
+  });
+  const w = 160;
+  const h = 90;
+  const frameSize = w * h * 3;
+  const frames = Math.floor(raw.length / frameSize);
+  for (let i = Math.floor(10 * 25); i < frames; i++) {
+    const o = i * frameSize + (15 * w + 62) * 3;
+    const r = raw[o];
+    const g = raw[o + 1];
+    const b = raw[o + 2];
+    if (r > 80 && g > 80 && b > 80) {
+      return Math.max(0, i / 25 - 12);
+    }
+  }
+  throw new Error("Could not find the scene 2 cut to align the opening.");
+}
+
+const leadIn = await findLeadIn(webm);
+
 const silent = path.join(OUT, FINAL ? "chispazo-demo-1080p.mp4" : "chispazo-demo-720p.mp4");
 await run("ffmpeg", [
   "-y",
   "-i", webm,
+  "-ss", leadIn.toFixed(3),
+  "-t", "105",
   "-vf", `scale=${WIDTH}:${HEIGHT}:flags=lanczos,fps=30`,
   "-c:v", "libx264",
   "-pix_fmt", "yuv420p",

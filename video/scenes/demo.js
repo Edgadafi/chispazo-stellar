@@ -200,11 +200,28 @@ function applyTime(t) {
 const params = new URLSearchParams(location.search);
 const still = params.get("still");
 const startAt = Number(params.get("t") || "0");
+const hold = params.get("hold") === "1";
 
-if (still) {
-  applyTime(Number(still));
-  window.DEMO_READY = true;
-} else {
+function logoReady() {
+  const img = document.querySelector("#logo1 img.brand-lockup");
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
+async function waitForLogo() {
+  const img = document.querySelector("#logo1 img.brand-lockup");
+  if (!img) return;
+  if (!logoReady()) {
+    await new Promise((resolve) => {
+      img.addEventListener("load", resolve, { once: true });
+      img.addEventListener("error", resolve, { once: true });
+    });
+  }
+  if (img.decode) {
+    try { await img.decode(); } catch { /* already decoded or unsupported */ }
+  }
+}
+
+function startClock() {
   const t0 = performance.now() - startAt * 1000;
   function tick(now) {
     const t = (now - t0) / 1000;
@@ -214,3 +231,18 @@ if (still) {
   }
   requestAnimationFrame(tick);
 }
+
+window.startDemo = function startDemo() {
+  if (window.DEMO_CLOCK_STARTED) return;
+  window.DEMO_CLOCK_STARTED = true;
+  startClock();
+};
+
+applyTime(still ? Number(still) : 0);
+
+waitForLogo().then(() => {
+  window.DEMO_ASSETS_READY = true;
+  window.DEMO_READY = true;
+  if (still) return;
+  if (!hold) window.startDemo();
+});

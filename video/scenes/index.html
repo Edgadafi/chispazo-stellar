@@ -4,11 +4,16 @@
   <meta charset="utf-8" />
   <title>CHI$PAZ0 demo</title>
   <link rel="stylesheet" href="./demo.css" />
+  <link rel="preload" href="../assets/logo-chrome-lockup.png" as="image" />
 </head>
 <body>
   <div id="stage">
-    <section class="scene" id="s1">
-      <div class="logo-wrap" id="logo1"></div>
+    <section class="scene on" id="s1">
+      <div class="logo-wrap" id="logo1">
+        <div class="brand-lockup-stage">
+          <img class="brand-lockup" src="../assets/logo-chrome-lockup.png" width="420" height="428" alt="CHI$PAZ0" />
+        </div>
+      </div>
       <h1 class="title" style="top:auto;bottom:250px;text-align:center;font-size:56px;">Street vendors in Latin America</h1>
     </section>
 
@@ -49,7 +54,8 @@
       <p class="repo">https://github.com/Edgadafi/chispazo-stellar</p>
     </section>
 
-    <div id="caption"><span></span></div>
+    <div id="caption"><span>On the street, sales happen fast, and proof often gets lost.
+CHI$PAZ0 is QR payment collection for street vendors.</span></div>
   </div>
   <script src="./demo.js"></script>
 </body>
