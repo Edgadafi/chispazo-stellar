@@ -5,6 +5,7 @@
  */
 
 import { openDb } from "./db.js";
+import { redisPersistEnabled, takeRedisLimit } from "./redis-persist.js";
 
 function envInt(name: string, fallback: number): number {
   const raw = Number(process.env[name] || "");
@@ -38,6 +39,23 @@ export function publicLimits() {
 
 export function retentionCutoff(now = Date.now()): string {
   return new Date(now - publicLimits().retentionMs).toISOString();
+}
+
+/** Lecturas durables: Redis si está configurado; si no, SQLite. */
+export async function takeDurableReadLimit(key: string, max: number, windowMs = publicLimits().windowMs): Promise<boolean> {
+  if (redisPersistEnabled()) return takeRedisLimit(`chispa:rl:${key}`, max, windowMs);
+  return takeLimit(key, max, windowMs);
+}
+
+const durableReadTaken = new WeakSet<object>();
+
+/** El gate de Vercel ya cobró el tope durable. El manejador no debe cobrarlo otra vez. */
+export function markDurableReadTaken(req: object): void {
+  durableReadTaken.add(req);
+}
+
+export function durableReadAlreadyTaken(req: object): boolean {
+  return durableReadTaken.has(req);
 }
 
 export function takeLimit(key: string, max: number, windowMs = publicLimits().windowMs): boolean {

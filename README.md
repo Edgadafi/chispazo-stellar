@@ -144,7 +144,7 @@ Real en Stellar Testnet: identidades, fondeo con Friendbot, contrato, issue, set
 
 Simulado o incompleto: pago bancario, WhatsApp sin credenciales, CFDI demo sin validez fiscal, cotización `simulated_fallback` y Etherfuse `testnet_sim`. x402 y MPP no entran en esta demo. La reserva fiscal es una estimación, no un cálculo fiscal.
 
-En Vercel la demo usa funciones serverless y un store privado de Blob para persistir SQLite entre peticiones. El filesystem de la función no guarda el estado. El token de Blob, el secreto del relayer y el token de escritura viven solo en las variables de entorno del proyecto. WhatsApp y el CFDI siguen en modo demo si no hay credenciales. El pago bancario sigue simulado. El dinero en cadena sigue en Stellar Testnet.
+En Vercel la demo usa funciones serverless y guarda SQLite en Upstash Redis para que una venta sobreviva a un cambio de servidor (`UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`, o `KV_REST_API_URL` y `KV_REST_API_TOKEN`). Sin esas variables usa Vercel Blob. Los secretos viven solo en las variables de entorno del proyecto. WhatsApp y el CFDI siguen en modo demo si no hay credenciales. El pago bancario sigue simulado. El dinero en cadena sigue en Stellar Testnet.
 
 ## Variables
 

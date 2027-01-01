@@ -121,5 +121,5 @@ window.addEventListener("chispa-lang", () => {
 
 await load();
 setInterval(() => {
-  load().catch(() => undefined);
-}, 4000);
+  if (!document.hidden && lastCharge?.status === "open") load().catch(() => undefined);
+}, 5000);
