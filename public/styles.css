@@ -399,6 +399,17 @@ pre {
   word-break: break-word;
 }
 
+.chispa-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.chispa-copy p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .composer button { margin-top: 0; }
 
 .hero {

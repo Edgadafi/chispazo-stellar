@@ -1,4 +1,5 @@
-import { apiError, langHeaders, lockLive, t } from "./i18n.js";
+import { apiError, langHeaders, lockLive, showEmpty, t } from "./i18n.js";
+import { renderParagraphs, reportParagraphs, statusParagraphs } from "./chispa-copy.js";
 
 const view = document.querySelector("[role='tabpanel'][data-view='chispa']")
   || document.querySelector("main[data-view='chispa']")
@@ -12,6 +13,7 @@ const detailEl = field("detail");
 const reportEl = field("report");
 let currentPaymentId = "";
 let lastStatus = null;
+let lastReport = null;
 let lastMessage = "";
 
 function token() {
@@ -26,8 +28,22 @@ function showStatus(row, message) {
   statusEl.textContent = message || (row.can_propose
     ? t("chispa.canPropose", { sales: row.sales_settled })
     : t("chispa.needSales", { sales: row.sales_settled, min: row.min_sales }));
-  detailEl.hidden = false;
-  detailEl.textContent = JSON.stringify(row, null, 2);
+  const lines = statusParagraphs(row, t);
+  detailEl.hidden = lines.length === 0;
+  lockLive(detailEl);
+  renderParagraphs(detailEl, lines);
+}
+
+function showReport(report) {
+  lastReport = report;
+  const lines = reportParagraphs(report, t);
+  if (lines.length === 0) {
+    showEmpty(reportEl, "chispa.reportEmpty");
+    return;
+  }
+  reportEl.classList.remove("empty-state");
+  lockLive(reportEl);
+  renderParagraphs(reportEl, lines);
 }
 
 async function get(path) {
@@ -55,8 +71,7 @@ async function refresh(message) {
   const status = await get("/api/chispa/status");
   showStatus(status, message);
   const report = await get("/api/chispa/report");
-  lockLive(reportEl);
-  reportEl.textContent = JSON.stringify(report, null, 2);
+  showReport(report);
 }
 
 field("refresh")?.addEventListener("click", async () => {
@@ -116,6 +131,7 @@ field("approve")?.addEventListener("click", async () => {
 window.addEventListener("chispa-lang", () => {
   if (!token()) {
     if (lastStatus) showStatus(lastStatus, lastMessage);
+    if (lastReport) showReport(lastReport);
     return;
   }
   refresh().catch((err) => {

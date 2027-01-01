@@ -100,7 +100,15 @@ assert.match(await comercio.text(), /Asistente del comercio/);
 
 const chispa = await fetch(`${base}/chispa`);
 assert.equal(chispa.status, 200);
-assert.match(await chispa.text(), /Agente de reabasto/);
+const chispaHtml = await chispa.text();
+assert.match(chispaHtml, /Agente de reabasto/);
+assert.match(chispaHtml, /class="chispa-copy"/);
+assert.doesNotMatch(chispaHtml, /<pre id="detail"/);
+assert.doesNotMatch(chispaHtml, /<pre id="report"/);
+assert.match(html, /data-field="detail" class="chispa-copy"/);
+assert.match(html, /data-field="report" class="chispa-copy/);
+assert.doesNotMatch(html, /<pre data-field="detail"/);
+assert.doesNotMatch(html, /<pre data-field="report" class="chispa-copy/);
 
 server.close();
 closeDb();
