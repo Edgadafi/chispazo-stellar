@@ -34,6 +34,7 @@ html, body {
   opacity: 0;
   pointer-events: none;
   transition: none;
+  transform: translateY(0);
 }
 .scene.on { opacity: 1; }
 #s1 {
@@ -120,7 +121,7 @@ html, body {
   transform: translateX(-120%) skewX(-18deg);
 }
 .scene.on .brand-shine::after {
-  animation: sweep 900ms ease-out 700ms 1 both;
+  animation: sweep 600ms ease-out 700ms 1 both;
 }
 .brand-orbit-front { z-index: 4; }
 
@@ -148,11 +149,11 @@ html, body {
   object-fit: cover;
   object-position: top center;
   transform-origin: 50% 20%;
-  animation: slowzoom 7s ease-out both;
+  animation: slowzoom 12s ease-out both;
 }
 @keyframes slowzoom {
   from { transform: scale(1); }
-  to { transform: scale(1.06); }
+  to { transform: scale(1.03); }
 }
 
 .desk {
@@ -174,7 +175,7 @@ html, body {
   object-position: top center;
   background: #f4f7fb;
   transform-origin: 50% 30%;
-  animation: slowzoom 6.2s ease-out both;
+  animation: slowzoom 12s ease-out both;
 }
 .desk.expert img.shot { background: #1b1d21; object-fit: cover; }
 
@@ -185,9 +186,10 @@ html, body {
   box-shadow: 0 0 0 8px rgba(61, 204, 122, 0.22);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 400ms ease-out, transform 400ms ease-out;
+  transition: none;
 }
 .ring.on { opacity: 1; }
+.shot { opacity: 1; }
 
 .phone[hidden],
 .placeholder[hidden],
@@ -312,10 +314,17 @@ html.reel .logo-wrap {
 }
 html.reel .phone {
   top: 268px;
-  width: 548px;
+  width: 620px;
   height: 860px;
   border-width: 12px;
   border-radius: 48px;
+}
+html.reel .phone img.shot,
+html.reel .desk img.shot {
+  image-rendering: auto;
+}
+html.reel #s4phone {
+  width: 435px;
 }
 html.reel .desk {
   left: 48px;

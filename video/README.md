@@ -46,6 +46,14 @@ node render.mjs --reel-hd
 
 That writes `video/chispazo-reel-hd.mp4`. It rasterizes each frame from the original scene captures, then encodes H.264 High at a higher bitrate so text stays readable after Instagram recompresses the upload.
 
+Reel v2, smoother motion and native-resolution captures:
+
+```bash
+node render.mjs --reel-v2
+```
+
+That writes `video/chispazo-reel-v2.mp4`.
+
 Optional voice mix: put `video/voice.m4a` in this folder and run `node render.mjs --voice`.
 
 Captions: `chispazo-demo.srt`.
