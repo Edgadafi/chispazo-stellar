@@ -53,6 +53,7 @@ const SHOTS = {
   receipt: "../captures/03-receipt.png",
   verify: "../captures/03-verify.png",
   expert: "../captures/03-expert.png",
+  merchant: "../captures/04-merchant-report.png",
 };
 
 const scenes = {
@@ -169,6 +170,20 @@ function applyTime(t) {
   if (t < 90) {
     showScene(4);
     setCaption(t < 78 ? CAPTIONS[4] : CAPTIONS["4b"]);
+    const phone = document.getElementById("s4phone");
+    const wait = document.getElementById("s4wait");
+    const shot = document.getElementById("s4shot");
+    const ring = document.getElementById("s4ring");
+    const kicker = document.getElementById("s4kicker");
+    const restockWait = t >= 78;
+    phone.hidden = restockWait;
+    wait.hidden = !restockWait;
+    kicker.textContent = restockWait ? "Restock waiting" : "Merchant report";
+    if (!restockWait) {
+      if (shot.getAttribute("src") !== SHOTS.merchant) shot.src = SHOTS.merchant;
+      shot.style.objectPosition = "top center";
+      setRing(ring, { left: "8%", top: "18%", width: "84%", height: "42%" });
+    }
     return;
   }
   showScene(5);

@@ -70,6 +70,7 @@ const needed = [
   "captures/03-receipt.png",
   "captures/03-verify.png",
   "captures/03-expert.png",
+  "captures/04-merchant-report.png",
   "assets/logo-chrome-lockup.png",
 ];
 for (const rel of needed) {
@@ -91,7 +92,7 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
     ["scene-1.png", 6],
     ["scene-2.png", 35],
     ["scene-3.png", 54],
-    ["scene-4.png", 78],
+    ["scene-4.png", 70],
     ["scene-5.png", 98],
   ];
   for (const [name, t] of frames) {

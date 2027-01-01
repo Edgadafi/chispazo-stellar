@@ -12,7 +12,7 @@ node capture.mjs
 
 Captures `https://chispazo-stellar.vercel.app` in English and the light theme. Payment-link tokens (`?t=...`) are blurred. If a live step fails, the script stops and writes `captures/FAILURE.txt`.
 
-Scene 4 stays a placeholder until merchant and restock screenshots are provided. Those views need the merchant key.
+Scene 4 uses the provided merchant report capture. Restock stays a placeholder until a successful production restock screenshot is provided. The restock view that failed with `spawn stellar ENOENT` is not used.
 
 ## Render
 

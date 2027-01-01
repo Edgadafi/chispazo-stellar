@@ -180,6 +180,12 @@ html, body {
 }
 .ring.on { opacity: 1; }
 
+.phone[hidden],
+.placeholder[hidden],
+.desk[hidden] {
+  display: none !important;
+}
+
 .placeholder {
   position: absolute;
   left: 180px;
