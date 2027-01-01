@@ -70,6 +70,7 @@ const STATIC: Record<string, [string, string]> = {
   "/stellar.js": ["stellar.js", "text/javascript; charset=utf-8"],
   "/cliente.js": ["cliente.js", "text/javascript; charset=utf-8"],
   "/chispa.js": ["chispa.js", "text/javascript; charset=utf-8"],
+  "/chispa-copy.js": ["chispa-copy.js", "text/javascript; charset=utf-8"],
   "/comercio.js": ["comercio.js", "text/javascript; charset=utf-8"],
   "/verificar.js": ["verificar.js", "text/javascript; charset=utf-8"],
   "/pagar.js": ["pagar.js", "text/javascript; charset=utf-8"],

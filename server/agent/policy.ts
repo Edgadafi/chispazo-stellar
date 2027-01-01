@@ -95,8 +95,12 @@ export async function resolveSuppliers(): Promise<Supplier[]> {
       resolved.push(item);
       continue;
     }
-    const address = await identityAddress(item.id);
-    resolved.push({ id: item.id, address });
+    try {
+      const address = await identityAddress(item.id);
+      resolved.push({ id: item.id, address });
+    } catch {
+      throw new Error("supplier_unavailable");
+    }
   }
   return resolved;
 }

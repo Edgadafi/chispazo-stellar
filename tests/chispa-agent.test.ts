@@ -24,6 +24,8 @@ process.env.CHISPAZO_SUPPLIER_IDENTITY = "supplier-test";
 const TREASURY = `G${"A".repeat(55)}`;
 const AGENT = `G${"B".repeat(55)}`;
 const SUPPLIER = `G${"C".repeat(55)}`;
+process.env.CHISPAZO_TREASURY_ADDRESS = TREASURY;
+process.env.CHISPAZO_AGENT_ADDRESS = AGENT;
 const PAY_HASH = "11".repeat(32);
 const APPROVE_HASH = "22".repeat(32);
 const LARGE_HASH = "33".repeat(32);
@@ -40,6 +42,8 @@ let transferDelayMs = 0;
 let fetchStatus: "SUCCESS" | "NOT_FOUND" = "SUCCESS";
 
 const { setCliRunner } = await import("../server/agent/stellar-cli.js");
+const { setTokenReader } = await import("../server/agent/token-rpc.js");
+const { setTokenWriter } = await import("../server/agent/token-write.js");
 const { toSmallestUnit } = await import("../server/agent/units.js");
 const { convertPayAmount, needsMerchantApproval } = await import("../server/agent/policy.js");
 const { configureWriteAuth } = await import("../server/auth.js");
@@ -49,6 +53,7 @@ const { allocateReceivable, issueReceivable, simulateBankPayment } = await impor
 const {
   accountingReport,
   approvePayment,
+  grantAgentAllowance,
   payProposal,
   proposeRestock,
 } = await import("../server/agent/chispa.js");
@@ -57,6 +62,49 @@ const { runStellar } = await import("../server/agent/stellar-cli.js");
 function jsonOut(value: unknown) {
   return { status: 0, stdout: JSON.stringify(value), stderr: "" };
 }
+
+setTokenReader({
+  async decimals() {
+    return 7;
+  },
+  async balance() {
+    return "10000000000";
+  },
+  async allowance() {
+    return "5000000000";
+  },
+  async latestLedger() {
+    return 1000;
+  },
+});
+
+let transferFromCalls = 0;
+let treasuryTransfers = 0;
+setTokenWriter({
+  async approve() {
+    return { hash: APPROVE_HASH, timedOut: false };
+  },
+  async transferFrom() {
+    transferFromCalls += 1;
+    if (transferDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, transferDelayMs));
+    if (transferTimeoutWithoutHash) {
+      transferTimeoutWithoutHash = false;
+      return { hash: "", timedOut: true };
+    }
+    if (transferShouldTimeout) {
+      transferShouldTimeout = false;
+      return { hash: PAY_HASH, timedOut: true };
+    }
+    return { hash: PAY_HASH, timedOut: false };
+  },
+  async transfer() {
+    treasuryTransfers += 1;
+    return { hash: LARGE_HASH, timedOut: false };
+  },
+  async confirm() {
+    return fetchStatus;
+  },
+});
 
 setCliRunner(async (args, input) => {
   calls.push({ args, input });
@@ -149,6 +197,10 @@ assert.equal(proposal.amount_cents, 8000);
 assert.equal(proposal.amount_units, "800000000");
 assert.match(proposal.reason, /3 ventas/);
 
+const allowance = await grantAgentAllowance();
+assert.equal(allowance.allowance_units, "5000000000");
+assert.equal(allowance.expiration_ledger, 1000 + 17_280);
+
 transferShouldTimeout = true;
 fetchStatus = "SUCCESS";
 const paid = await payProposal(proposal.id);
@@ -165,16 +217,13 @@ assert.equal(report.payments[0]?.spend_hash, paid.spend_hash);
 const pendingProposal = await proposeRestock();
 transferShouldTimeout = true;
 fetchStatus = "NOT_FOUND";
-const transfersBeforePending = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+const transfersBeforePending = transferFromCalls;
 await assert.rejects(() => payProposal(pendingProposal.id), /payment_pending/);
 const pendingRow = getAgentPayment(pendingProposal.id);
 assert.equal(pendingRow?.status, "submitted");
 assert.equal(pendingRow?.payment_tx_hash, PAY_HASH);
 await assert.rejects(() => payProposal(pendingProposal.id), /payment_pending/);
-assert.equal(
-  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
-  transfersBeforePending + 1,
-);
+assert.equal(transferFromCalls, transfersBeforePending + 1);
 fetchStatus = "SUCCESS";
 const recovered = await payProposal(pendingProposal.id);
 assert.equal(recovered.status, "paid");
@@ -182,28 +231,22 @@ assert.equal(recovered.payment_tx_hash, PAY_HASH);
 
 const quietProposal = await proposeRestock();
 transferTimeoutWithoutHash = true;
-const transfersBeforeQuiet = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+const transfersBeforeQuiet = transferFromCalls;
 await assert.rejects(() => payProposal(quietProposal.id), /payment_pending/);
 const quietRow = getAgentPayment(quietProposal.id);
 assert.equal(quietRow?.status, "submitted");
 assert.equal(quietRow?.payment_tx_hash, null);
 await assert.rejects(() => payProposal(quietProposal.id), /payment_pending/);
-assert.equal(
-  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
-  transfersBeforeQuiet + 1,
-);
+assert.equal(transferFromCalls, transfersBeforeQuiet + 1);
 quietRow!.status = "failed";
 updateAgentPayment(quietRow!);
 
 const raceProposal = await proposeRestock();
 transferDelayMs = 40;
-const transfersBeforeRace = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+const transfersBeforeRace = transferFromCalls;
 const raced = await Promise.allSettled([payProposal(raceProposal.id), payProposal(raceProposal.id)]);
 transferDelayMs = 0;
-assert.equal(
-  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
-  transfersBeforeRace + 1,
-);
+assert.equal(transferFromCalls, transfersBeforeRace + 1);
 assert.equal(raced.filter((item) => item.status === "fulfilled").length >= 1, true);
 assert.equal(getAgentPayment(raceProposal.id)?.status, "paid");
 
@@ -215,6 +258,10 @@ await assert.rejects(() => payProposal(large.id), /approval_required/);
 const approved = await approvePayment(large.id);
 assert.equal(approved.status, "paid");
 assert.equal(approved.payment_tx_hash, LARGE_HASH);
+assert.equal(treasuryTransfers, 1);
+const approvedAgain = await approvePayment(large.id);
+assert.equal(approvedAgain.status, "paid");
+assert.equal(treasuryTransfers, 1);
 assert.equal(accountingReport().agent_spends.length, 4);
 
 await assert.rejects(() => proposeRestock({ supplierId: "otro-proveedor" }), /supplier_not_allowed/);
@@ -250,7 +297,7 @@ assert.equal(body.agent_spends.length, 4);
 
 const httpProposal = await proposeRestock();
 transferDelayMs = 40;
-const transfersBeforeHttp = calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length;
+const transfersBeforeHttp = transferFromCalls;
 const payHeaders = {
   authorization: "Bearer test-write-token-32chars-ok",
   "content-type": "application/json",
@@ -268,16 +315,13 @@ const httpPays = await Promise.all([
   }),
 ]);
 transferDelayMs = 0;
-assert.equal(
-  calls.filter((call) => call.args[0] === "token" && call.args[1] === "transfer-from").length,
-  transfersBeforeHttp + 1,
-);
+assert.equal(transferFromCalls, transfersBeforeHttp + 1);
 assert.equal(httpPays.some((res) => res.status === 200), true);
 assert.equal(getAgentPayment(httpProposal.id)?.status, "paid");
 
 assert.equal(calls.some((call) => call.args.includes("mainnet")), false);
-assert.equal(calls.some((call) => call.args[0] === "token" && call.args[1] === "transfer-from"), true);
-assert.equal(calls.some((call) => call.args.includes("--build-only")), true);
+assert.equal(transferFromCalls > 0, true);
+assert.equal(treasuryTransfers, 1);
 
 server.close();
 closeDb();
