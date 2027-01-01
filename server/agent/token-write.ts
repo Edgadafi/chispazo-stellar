@@ -104,7 +104,7 @@ async function invokeSac(
     publicKey: keypair.publicKey(),
     ...contract.basicNodeSigner(keypair, passphrase),
   });
-  const assembled = await contract.Client.invoke(client, method, args);
+  const assembled = await contract.Client.invoke(client, method, args, { timeoutInSeconds: 60 });
   try {
     const sent = await assembled.signAndSend();
     const hash = sent.sendTransactionResponse?.hash || "";

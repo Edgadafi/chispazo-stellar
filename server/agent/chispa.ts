@@ -502,18 +502,38 @@ export async function approvePayment(paymentId: string): Promise<AgentPaymentVie
   if (!needsMerchantApproval(row.amount_cents) && row.status !== "submitted") {
     throw new Error("approval_not_required");
   }
-  if (row.status === "submitted" && row.payment_tx_hash) {
+  if (row.status === "submitted") {
+    if (!row.payment_tx_hash) throw new Error("payment_pending");
     const checked = await confirmStoredPayment(row);
     if (checked === "SUCCESS") return settlePaid(row, row.payment_tx_hash);
     throw new Error(`payment_pending:${row.payment_tx_hash}`);
   }
+  if (!claimAgentPayment(row.id, "awaiting_approval", "submitted")) {
+    const latest = getAgentPayment(row.id);
+    if (latest?.status === "paid") return publicPayment(latest);
+    throw new Error("payment_pending");
+  }
+  row.status = "submitted";
+  updateAgentPayment(row);
   try {
     const hash = await submitApprovedPayment(row);
+    row.payment_tx_hash = hash;
+    row.stellar_expert_url = expertTxUrl(hash);
+    updateAgentPayment(row);
     return settlePaid(row, hash);
   } catch (err) {
     const hash = pendingHash(err);
-    if (hash) rememberPending(row, hash);
-    throw err;
+    if (hash) {
+      rememberPending(row, hash);
+      throw err;
+    }
+    if (definitePreSubmitFailure(err)) {
+      row.status = "awaiting_approval";
+      row.payment_tx_hash = null;
+      updateAgentPayment(row);
+      throw err;
+    }
+    throw new Error("payment_pending");
   }
 }
 

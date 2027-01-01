@@ -259,6 +259,9 @@ const approved = await approvePayment(large.id);
 assert.equal(approved.status, "paid");
 assert.equal(approved.payment_tx_hash, LARGE_HASH);
 assert.equal(treasuryTransfers, 1);
+const approvedAgain = await approvePayment(large.id);
+assert.equal(approvedAgain.status, "paid");
+assert.equal(treasuryTransfers, 1);
 assert.equal(accountingReport().agent_spends.length, 4);
 
 await assert.rejects(() => proposeRestock({ supplierId: "otro-proveedor" }), /supplier_not_allowed/);
