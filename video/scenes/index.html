@@ -5,6 +5,11 @@
   <title>CHI$PAZ0 demo</title>
   <link rel="stylesheet" href="./demo.css" />
   <link rel="preload" href="../assets/logo-chrome-lockup.png" as="image" />
+  <script>
+    if (new URLSearchParams(location.search).get("reel") === "1") {
+      document.documentElement.classList.add("reel");
+    }
+  </script>
 </head>
 <body>
   <div id="stage">

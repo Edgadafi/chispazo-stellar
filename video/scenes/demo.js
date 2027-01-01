@@ -155,7 +155,12 @@ function applyTime(t) {
         expertShot.src = src;
         restartZoom(expertShot);
       }
-      setRing(document.getElementById("s3expertring"), { left: "3%", top: "16%", width: "42%", height: "12%" });
+      setRing(
+        document.getElementById("s3expertring"),
+        reel
+          ? { left: "4%", top: "8%", width: "92%", height: "10%" }
+          : { left: "3%", top: "16%", width: "42%", height: "12%" },
+      );
     } else {
       if (s3shot.getAttribute("src") !== src) {
         s3shot.src = src;
@@ -188,10 +193,15 @@ function applyTime(t) {
       setRing(ring, { left: "8%", top: "18%", width: "84%", height: "42%" });
     } else {
       if (restockShot.getAttribute("src") !== SHOTS.restock) restockShot.src = SHOTS.restock;
-      restockShot.style.objectFit = "cover";
-      restockShot.style.objectPosition = "center 68%";
+      restockShot.style.objectFit = reel ? "contain" : "cover";
+      restockShot.style.objectPosition = reel ? "center top" : "center 68%";
       restockShot.style.background = "#0b1220";
-      setRing(document.getElementById("s4restockring"), { left: "12%", top: "46%", width: "76%", height: "16%" });
+      setRing(
+        document.getElementById("s4restockring"),
+        reel
+          ? { left: "8%", top: "52%", width: "84%", height: "12%" }
+          : { left: "12%", top: "46%", width: "76%", height: "16%" },
+      );
     }
     return;
   }
@@ -202,6 +212,42 @@ const params = new URLSearchParams(location.search);
 const still = params.get("still");
 const startAt = Number(params.get("t") || "0");
 const hold = params.get("hold") === "1";
+const reel = params.get("reel") === "1";
+const seek = params.get("seek") === "1";
+
+function shotStart(t) {
+  if (t <= 12) return 0;
+  if (t < 19) return 12;
+  if (t < 26) return 19;
+  if (t < 40) return 26;
+  if (t < 46) return 40;
+  if (t < 52) return 46;
+  if (t < 58.5) return 52;
+  if (t < 65) return 58.5;
+  if (t < 78) return 65;
+  if (t < 90) return 78;
+  return 90;
+}
+
+window.seekDemo = async function seekDemo(t) {
+  applyTime(t);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const localMs = Math.max(0, (t - shotStart(t)) * 1000);
+  for (const anim of document.getAnimations()) {
+    anim.pause();
+    const target = anim.effect && anim.effect.target;
+    const isShot = target && target.classList && target.classList.contains("shot");
+    anim.currentTime = isShot ? localMs : t * 1000;
+  }
+  for (const svg of document.querySelectorAll("svg")) {
+    try {
+      svg.pauseAnimations();
+      svg.setCurrentTime(t);
+    } catch {
+      /* SVG timeline is unavailable until the logo mounts. */
+    }
+  }
+};
 
 function logoReady() {
   const img = document.querySelector("#logo1 img.brand-lockup");
@@ -244,6 +290,6 @@ applyTime(still ? Number(still) : 0);
 waitForLogo().then(() => {
   window.DEMO_ASSETS_READY = true;
   window.DEMO_READY = true;
-  if (still) return;
+  if (still || seek) return;
   if (!hold) window.startDemo();
 });

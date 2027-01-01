@@ -16,9 +16,12 @@ const STILLS = path.join(ROOT, "stills");
 const OUT = path.join(ROOT, "out");
 const args = new Set(process.argv.slice(2));
 const FINAL = args.has("--final");
-const VOICE = args.has("--voice") || fs.existsSync(path.join(ROOT, "voice.m4a"));
-const WIDTH = FINAL ? 1920 : 1280;
-const HEIGHT = FINAL ? 1080 : 720;
+const HD = args.has("--reel-hd");
+const REEL = HD || args.has("--reel");
+const VOICE = !REEL && (args.has("--voice") || fs.existsSync(path.join(ROOT, "voice.m4a")));
+const WIDTH = REEL ? 1080 : FINAL ? 1920 : 1280;
+const HEIGHT = REEL ? 1920 : FINAL ? 1080 : 720;
+const PAGE_QUERY = REEL ? "reel=1" : "";
 
 fs.mkdirSync(STILLS, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -86,18 +89,19 @@ const origin = `http://127.0.0.1:${port}`;
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 
-// Stills at 1920x1080, one representative frame per scene.
+// Stills, one representative frame per scene.
 {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   const frames = [
-    ["scene-1.png", 6],
-    ["scene-2.png", 35],
-    ["scene-3.png", 54],
-    ["scene-4.png", 84],
-    ["scene-5.png", 98],
+    [REEL ? "reel-scene-1.png" : "scene-1.png", 6],
+    [REEL ? "reel-scene-2.png" : "scene-2.png", 35],
+    [REEL ? "reel-scene-3.png" : "scene-3.png", 54],
+    [REEL ? "reel-scene-4.png" : "scene-4.png", 84],
+    [REEL ? "reel-scene-5.png" : "scene-5.png", 98],
   ];
   for (const [name, t] of frames) {
-    await page.goto(`${origin}/scenes/index.html?still=${t}`, { waitUntil: "networkidle" });
+    const query = [`still=${t}`, PAGE_QUERY].filter(Boolean).join("&");
+    await page.goto(`${origin}/scenes/index.html?${query}`, { waitUntil: "networkidle" });
     await page.waitForFunction(() => window.DEMO_ASSETS_READY === true, null, { timeout: 15000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(STILLS, name) });
@@ -111,12 +115,65 @@ if (args.has("--stills-only")) {
   process.exit(0);
 }
 
+if (HD) {
+  const scale = 2;
+  const frameDir = path.join(OUT, "reel-hd-frames");
+  fs.rmSync(frameDir, { recursive: true, force: true });
+  fs.mkdirSync(frameDir, { recursive: true });
+  const context = await browser.newContext({
+    viewport: { width: WIDTH, height: HEIGHT },
+    deviceScaleFactor: scale,
+  });
+  const page = await context.newPage();
+  await page.goto(`${origin}/scenes/index.html?reel=1&seek=1`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.DEMO_ASSETS_READY === true, null, { timeout: 15000 });
+  const frameCount = 105 * 30;
+  for (let i = 0; i < frameCount; i++) {
+    const t = i / 30;
+    await page.evaluate((time) => window.seekDemo(time), t);
+    const name = `frame-${String(i).padStart(5, "0")}.png`;
+    await page.screenshot({ path: path.join(frameDir, name), type: "png" });
+    if (i % 150 === 0) console.error(`hd frame ${i}/${frameCount}`);
+  }
+  await context.close();
+  await browser.close();
+  server.close();
+
+  const dest = path.join(ROOT, "chispazo-reel-hd.mp4");
+  await run("ffmpeg", [
+    "-y",
+    "-framerate", "30",
+    "-i", path.join(frameDir, "frame-%05d.png"),
+    "-frames:v", String(frameCount),
+    "-vf", `scale=${WIDTH}:${HEIGHT}:flags=lanczos,unsharp=3:3:0.45:3:3:0.0`,
+    "-c:v", "libx264",
+    "-profile:v", "high",
+    "-level:v", "4.2",
+    "-pix_fmt", "yuv420p",
+    "-preset", "slow",
+    "-b:v", "7M",
+    "-minrate", "7M",
+    "-maxrate", "7M",
+    "-bufsize", "14M",
+    "-g", "30",
+    "-keyint_min", "30",
+    "-x264-params", "nal-hrd=cbr:force-cfr=1",
+    "-movflags", "+faststart",
+    "-an",
+    dest,
+  ]);
+  const stat = fs.statSync(dest);
+  console.log(JSON.stringify({ dest, bytes: stat.size, width: WIDTH, height: HEIGHT, fps: 30, voice: false }, null, 2));
+  process.exit(0);
+}
+
 const context = await browser.newContext({
-  viewport: { width: 1920, height: 1080 },
-  recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } },
+  viewport: { width: WIDTH, height: HEIGHT },
+  recordVideo: { dir: OUT, size: { width: WIDTH, height: HEIGHT } },
 });
 const page = await context.newPage();
-await page.goto(`${origin}/scenes/index.html?hold=1`, { waitUntil: "networkidle" });
+const holdQuery = ["hold=1", PAGE_QUERY].filter(Boolean).join("&");
+await page.goto(`${origin}/scenes/index.html?${holdQuery}`, { waitUntil: "networkidle" });
 await page.waitForFunction(() => window.DEMO_ASSETS_READY === true, null, { timeout: 15000 });
 await page.evaluate(() => window.startDemo());
 await page.waitForFunction(() => window.DEMO_DONE === true, null, { timeout: 120000 });
@@ -128,12 +185,18 @@ await browser.close();
 server.close();
 
 async function findLeadIn(file) {
+  const w = REEL ? 90 : 160;
+  const h = REEL ? 160 : 90;
+  const sampleX = REEL ? 45 : 62;
+  // Reel logo sits lower than the landscape card. Sample the phone body,
+  // which stays dark until scene 2, instead of the bright coin.
+  const sampleY = REEL ? 28 : 15;
   const raw = await new Promise((resolve, reject) => {
     const child = spawn("ffmpeg", [
       "-v", "error",
       "-i", file,
       "-t", "16",
-      "-vf", "fps=25,scale=160:90",
+      "-vf", `fps=25,scale=${w}:${h}`,
       "-f", "rawvideo",
       "-pix_fmt", "rgb24",
       "-",
@@ -142,12 +205,10 @@ async function findLeadIn(file) {
     child.stdout.on("data", (chunk) => chunks.push(chunk));
     child.on("exit", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`ffmpeg scan ${code}`))));
   });
-  const w = 160;
-  const h = 90;
   const frameSize = w * h * 3;
   const frames = Math.floor(raw.length / frameSize);
   for (let i = Math.floor(10 * 25); i < frames; i++) {
-    const o = i * frameSize + (15 * w + 62) * 3;
+    const o = i * frameSize + (sampleY * w + sampleX) * 3;
     const r = raw[o];
     const g = raw[o + 1];
     const b = raw[o + 2];
@@ -161,7 +222,7 @@ async function findLeadIn(file) {
 
 const leadIn = await findLeadIn(webm);
 
-const silent = path.join(OUT, FINAL ? "chispazo-demo-1080p.mp4" : "chispazo-demo-720p.mp4");
+const silent = path.join(OUT, REEL ? "chispazo-reel.mp4" : FINAL ? "chispazo-demo-1080p.mp4" : "chispazo-demo-720p.mp4");
 await run("ffmpeg", [
   "-y",
   "-i", webm,
@@ -177,7 +238,7 @@ await run("ffmpeg", [
   silent,
 ]);
 
-const dest = path.join(ROOT, FINAL ? "chispazo-demo.mp4" : "chispazo-demo-720p.mp4");
+const dest = path.join(ROOT, REEL ? "chispazo-reel.mp4" : FINAL ? "chispazo-demo.mp4" : "chispazo-demo-720p.mp4");
 if (VOICE && fs.existsSync(path.join(ROOT, "voice.m4a"))) {
   await run("ffmpeg", [
     "-y",
