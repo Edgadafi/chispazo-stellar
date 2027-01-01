@@ -3,6 +3,7 @@
  * Solo corre comandos permitidos, sin shell, y siempre en Testnet.
  */
 import { spawn } from "node:child_process";
+import { rpcAllowance, rpcBalance, rpcDecimals, rpcLatestLedger } from "./token-rpc.js";
 
 export type CliResult = {
   status: number;
@@ -290,55 +291,19 @@ export function parseJsonObject(stdout: string): Record<string, unknown> {
 }
 
 export async function readDecimals(tokenId: string): Promise<number> {
-  const result = await runStellarOk(["token", "decimals", "--id", tokenId, "--output", "json"]);
-  const body = parseJsonObject(result.stdout);
-  const decimals = Number(body.decimals ?? body.value);
-  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error("decimals_invalid");
-  return decimals;
+  return rpcDecimals(tokenId);
 }
 
 export async function readBalance(tokenId: string, account: string): Promise<string> {
-  const result = await runStellarOk([
-    "token",
-    "balance",
-    "--id",
-    tokenId,
-    "--account",
-    account,
-    "--output",
-    "json",
-  ]);
-  const body = parseJsonObject(result.stdout);
-  const balance = String(body.balance ?? body.value ?? "").trim();
-  if (!UNITS_RE.test(balance)) throw new Error("balance_invalid");
-  return balance;
+  return rpcBalance(tokenId, account);
 }
 
 export async function readAllowance(tokenId: string, from: string, spender: string): Promise<string> {
-  const result = await runStellarOk([
-    "token",
-    "allowance",
-    "--id",
-    tokenId,
-    "--from",
-    from,
-    "--spender",
-    spender,
-    "--output",
-    "json",
-  ]);
-  const body = parseJsonObject(result.stdout);
-  const allowance = String(body.allowance ?? body.value ?? "").trim();
-  if (!UNITS_RE.test(allowance)) throw new Error("allowance_invalid");
-  return allowance;
+  return rpcAllowance(tokenId, from, spender);
 }
 
 export async function latestLedger(): Promise<number> {
-  const result = await runStellarOk(["ledger", "latest", "--output", "json"]);
-  const body = parseJsonObject(result.stdout);
-  const sequence = Number(body.sequence);
-  if (!Number.isInteger(sequence) || sequence <= 0) throw new Error("ledger_invalid");
-  return sequence;
+  return rpcLatestLedger();
 }
 
 export async function identityAddress(name: string): Promise<string> {

@@ -25,6 +25,7 @@ const SUPPLIER = `G${"C".repeat(55)}`;
 process.env.CHISPAZO_SUPPLIER_ALLOWLIST = `supplier-test:${SUPPLIER}`;
 
 const { setCliRunner } = await import("../server/agent/stellar-cli.js");
+const { setTokenReader } = await import("../server/agent/token-rpc.js");
 const { convertPayAmount, needsMerchantApproval } = await import("../server/agent/policy.js");
 const { configureWriteAuth } = await import("../server/auth.js");
 const { closeDb, openDb } = await import("../server/db.js");
@@ -35,6 +36,21 @@ const { proposeRestock } = await import("../server/agent/chispa.js");
 function jsonOut(value: unknown) {
   return { status: 0, stdout: JSON.stringify(value), stderr: "" };
 }
+
+setTokenReader({
+  async decimals() {
+    return 7;
+  },
+  async balance() {
+    return "10000000000";
+  },
+  async allowance() {
+    return "5000000000";
+  },
+  async latestLedger() {
+    return 1000;
+  },
+});
 
 setCliRunner(async (args) => {
   if (args[0] === "--version") return { status: 0, stdout: "stellar 30.1.0 (test)", stderr: "" };
