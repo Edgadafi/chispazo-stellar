@@ -204,14 +204,11 @@ export async function withPersistedDb<T>(work: () => Promise<T>): Promise<T> {
   return enqueue(() => runLocked(work));
 }
 
-/** Lecturas públicas: no toman el lock ni guardan nada. */
+/** Lecturas públicas. Redis no guarda SQLite: el tope por IP vive en Redis. Blob sí persiste el write. */
 export async function withPersistedDbRead<T>(work: () => Promise<T>): Promise<T> {
   if (redisPersistEnabled()) return enqueue(() => readFromRedis(work));
   if (!blobReady()) return work();
-  return enqueue(async () => {
-    await pullDb();
-    return work();
-  });
+  return enqueue(() => runLocked(work));
 }
 
 async function runLocked<T>(work: () => Promise<T>): Promise<T> {

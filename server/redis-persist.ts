@@ -18,6 +18,8 @@ const LOCK_WAIT_MS = 40_000;
 /** Guarda base y versión solo si esta petición todavía tiene el lock. */
 const SAVE = "if redis.call('get',KEYS[1])~=ARGV[1] then return 0 end redis.call('set',KEYS[2],ARGV[2]) redis.call('set',KEYS[3],ARGV[3]) return 1";
 const RELEASE = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0";
+/** Incrementa el tope compartido y pone vencimiento en el primer hit de la ventana. */
+const TAKE = "local n=redis.call('INCR',KEYS[1]) if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end if n>tonumber(ARGV[2]) then return 0 end return 1";
 
 function config() {
   const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "").trim();
@@ -67,6 +69,12 @@ function digest(): string {
 export async function readFromRedis<T>(work: () => Promise<T>): Promise<T> {
   await pullDb();
   return work();
+}
+
+/** Tope por IP que sobrevive entre instancias. No depende de guardar SQLite. */
+export async function takeRedisLimit(key: string, max: number, windowMs: number): Promise<boolean> {
+  const allowed = await redis("EVAL", TAKE, 1, key, windowMs, max);
+  return Number(allowed) === 1;
 }
 
 export async function writeThroughRedis<T>(work: () => Promise<T>): Promise<T> {

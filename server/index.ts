@@ -46,7 +46,7 @@ import {
   recordAgentSpend,
   simulateBankPayment,
 } from "./flow.js";
-import { clientKey, publicLimits, takeLimit, takeMemoryLimit } from "./limits.js";
+import { clientKey, publicLimits, takeDurableReadLimit, takeLimit, takeMemoryLimit } from "./limits.js";
 import { readPublicCharge } from "./orders.js";
 import { qrPng } from "./qr.js";
 import {
@@ -131,10 +131,10 @@ function requestOrigin(req: IncomingMessage): string {
   return `${proto}://${host || "127.0.0.1"}`;
 }
 
-function publicReadAllowed(req: IncomingMessage, durable: boolean): boolean {
+async function publicReadAllowed(req: IncomingMessage, durable: boolean): Promise<boolean> {
   const key = `read:${clientKey(req)}`;
   const max = publicLimits().publicReadsPerIp;
-  return durable ? takeLimit(key, max) : takeMemoryLimit(key, max);
+  return durable ? takeDurableReadLimit(key, max) : takeMemoryLimit(key, max);
 }
 
 function payTokenFrom(url: URL, body?: Record<string, unknown>): string {
@@ -166,7 +166,7 @@ async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
     const asset = STATIC[path];
     if (asset) return serveStatic(res, asset[0], asset[1]);
     if (path === "/health") {
-      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
+      if (!(await publicReadAllowed(req, false))) return json(res, 429, { error: "rate_limited" });
       return json(res, 200, {
         ok: true,
         service: "chispazo-stellar",
@@ -174,11 +174,11 @@ async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
       });
     }
     if (/^\/pagar\/[^/]+$/.test(path)) {
-      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
+      if (!(await publicReadAllowed(req, false))) return json(res, 429, { error: "rate_limited" });
       return serveStatic(res, "pagar.html", "text/html; charset=utf-8");
     }
     if (/^\/verificar\/[^/]+$/.test(path)) {
-      if (!publicReadAllowed(req, false)) return json(res, 429, { error: "rate_limited" });
+      if (!(await publicReadAllowed(req, false))) return json(res, 429, { error: "rate_limited" });
       return serveStatic(res, "verificar.html", "text/html; charset=utf-8");
     }
     const verifyPdf = path.match(/^\/api\/verificar\/([^/]+)\.pdf$/);
@@ -211,7 +211,7 @@ async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
     }
     const qr = path.match(/^\/api\/pagar\/([^/]+)\/qr\.png$/);
     if (qr) {
-      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
+      if (!(await publicReadAllowed(req, true))) return json(res, 429, { error: "rate_limited" });
       try {
         const charge = readPublicCharge(decodeURIComponent(qr[1]!), payTokenFrom(url));
         const png = await qrPng(`${requestOrigin(req)}/pagar/${charge.receivable_id}?t=${payTokenFrom(url)}`);
@@ -224,7 +224,7 @@ async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
     }
     const charge = path.match(/^\/api\/pagar\/([^/]+)$/);
     if (charge) {
-      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
+      if (!(await publicReadAllowed(req, true))) return json(res, 429, { error: "rate_limited" });
       try {
         return json(res, 200, readPublicCharge(decodeURIComponent(charge[1]!), payTokenFrom(url)));
       } catch {
@@ -232,7 +232,7 @@ async function handleWithLang(req: IncomingMessage, res: ServerResponse) {
       }
     }
     if (path === "/api/cliente/mensajes") {
-      if (!publicReadAllowed(req, true)) return json(res, 429, { error: "rate_limited" });
+      if (!(await publicReadAllowed(req, true))) return json(res, 429, { error: "rate_limited" });
       try {
         const sessionId = url.searchParams.get("session_id") || "";
         const after = Number(url.searchParams.get("after") || "0");
